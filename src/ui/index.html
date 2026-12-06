@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' fp: data:; media-src fp:; style-src 'self'; script-src 'self'">
+  <title>Photos de famille</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20 4c-7.5 0-13 3.6-14.6 9.7-.5 1.8-.6 3.5-.4 5.1l-1.7 1.7 1.4 1.4 1.7-1.7c1.6.2 3.3.1 5.1-.4C17.6 18.2 20 12.6 20 4Zm-8.8 13.6c-1.2.3-2.3.4-3.4.3l6.4-6.4-1.4-1.4-6.4 6.4c-.1-1.1 0-2.2.3-3.4C8.1 8.8 12 6.4 17.9 6.1c-.4 5.8-2.6 10.2-6.7 11.5Z"/></svg>
+      </span>
+      <h1>Photos de famille</h1>
+    </div>
+
+    <label class="theme-switch" title="Changer l’apparence de l’application">
+      <span class="theme-label"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2Z"/><circle cx="7.5" cy="11" r="1.1" fill="currentColor"/><circle cx="10" cy="7" r="1.1" fill="currentColor"/><circle cx="14.5" cy="7" r="1.1" fill="currentColor"/><circle cx="17" cy="10.5" r="1.1" fill="currentColor"/></svg>Style tricot</span>
+      <input type="checkbox" id="theme-toggle" role="switch">
+      <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+    </label>
+
+    <section id="inbox-card" class="inbox-card">
+      <div class="inbox-text">
+        <strong id="inbox-title">Rien à classer</strong>
+        <span id="inbox-sub">Déposez des photos dans « À classer »</span>
+      </div>
+      <button id="btn-classify" class="btn btn-primary" hidden>Classer maintenant</button>
+      <button id="btn-open-inbox" class="btn btn-link">Ouvrir le dossier « À classer »</button>
+    </section>
+
+    <nav class="views">
+      <button class="nav-item" data-view="all"><span>Toutes les photos</span><em id="count-all"></em></button>
+      <button class="nav-item" data-view="favorites"><span>♥ Favoris</span><em id="count-fav"></em></button>
+      <button class="nav-item" data-view="review" id="nav-review"><span>⚠ À vérifier</span><em id="count-review"></em></button>
+    </nav>
+
+    <h2 class="sidebar-title">Ménage</h2>
+    <nav class="views">
+      <button class="nav-item" data-view="duplicates"><span>Doublons</span><em id="count-dups"></em></button>
+      <button class="nav-item" data-view="trash"><span>Corbeille</span><em id="count-trash"></em></button>
+    </nav>
+
+    <h2 class="sidebar-title">Années</h2>
+    <nav id="years" class="years"></nav>
+  </aside>
+
+  <main class="content">
+    <header class="toolbar">
+      <div class="toolbar-title">
+        <h2 id="title">Toutes les photos</h2>
+        <span id="subtitle" class="muted"></span>
+        <div id="view-actions" class="view-actions"></div>
+      </div>
+      <div class="filters">
+        <button id="btn-filters" class="filter-toggle" aria-expanded="false">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          Filtres <span id="filters-badge" class="filter-badge" hidden></span>
+        </button>
+        <div class="segmented" role="group" aria-label="Type">
+          <button data-type="all" class="active">Tout</button>
+          <button data-type="photo">Photos</button>
+          <button data-type="video">Vidéos</button>
+        </div>
+        <select id="filter-device" aria-label="Appareil">
+          <option value="">Tous les appareils</option>
+        </select>
+        <label class="zoom" title="Taille des vignettes">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+          <input id="zoom" type="range" min="110" max="320" step="10" value="180">
+        </label>
+      </div>
+    </header>
+
+    <div id="filter-row" class="filter-row" hidden>
+      <label class="search">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input id="f-search" type="search" placeholder="Rechercher : nom, appareil, mois…" aria-label="Rechercher">
+      </label>
+      <label class="period">Du <input type="date" id="f-from"></label>
+      <label class="period">au <input type="date" id="f-to"></label>
+      <label class="check"><input type="checkbox" id="f-fav"> ♥ Favoris seulement</label>
+      <button id="f-clear" class="btn btn-link">Effacer les filtres</button>
+    </div>
+
+    <div id="grid" class="grid-scroll"></div>
+    <div id="empty" class="empty" hidden></div>
+  </main>
+
+  <!-- Visionneuse plein écran -->
+  <div id="viewer" class="viewer" hidden>
+    <div class="viewer-ambient" id="v-ambient" aria-hidden="true"></div>
+    <button class="viewer-close" id="v-close" title="Fermer (Échap)">✕</button>
+    <button class="viewer-nav prev" id="v-prev" title="Précédente (←)">‹</button>
+    <div class="viewer-stage" id="v-stage"></div>
+    <button class="viewer-nav next" id="v-next" title="Suivante (→)">›</button>
+    <footer class="viewer-bar">
+      <div class="viewer-info">
+        <strong id="v-date"></strong>
+        <span id="v-meta" class="muted"></span>
+      </div>
+      <div class="viewer-actions">
+        <div class="zoom-ctl" id="v-zoom" role="group" aria-label="Zoom">
+          <button id="vz-out" title="Dézoomer (−)" aria-label="Dézoomer">−</button>
+          <button id="vz-fit" title="Taille normale (0)">100 %</button>
+          <button id="vz-in" title="Zoomer (+)" aria-label="Zoomer">+</button>
+        </div>
+        <form id="v-setdate" class="setdate" hidden>
+          <label>Date de la photo
+            <input type="date" id="v-date-input" required>
+          </label>
+          <button class="btn btn-primary" type="submit">Ranger à cette date</button>
+        </form>
+        <button class="btn btn-primary" id="v-restore" hidden>↩ Remettre dans mes photos</button>
+        <button class="btn btn-ghost" id="v-fav">♡ Favori</button>
+        <button class="btn btn-ghost" id="v-show">Afficher dans le dossier</button>
+        <button class="btn btn-ghost" id="v-trash" title="Supprimer (touche Suppr)">🗑 Supprimer</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Fenêtre de progression du classement -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box">
+      <h2 id="m-title">Classement en cours…</h2>
+      <div class="progress"><div id="m-bar"></div></div>
+      <p id="m-count" class="muted"></p>
+      <p id="m-file" class="muted small"></p>
+      <ul id="m-summary" class="summary" hidden></ul>
+      <div class="modal-actions">
+        <button id="m-close" class="btn btn-primary" hidden>Voir mes photos</button>
+        <button id="m-cancel" class="btn btn-soft" hidden>Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Premier lancement : où ranger les photos ? -->
+  <div id="welcome" class="welcome" hidden>
+    <div class="welcome-box">
+      <span class="brand-mark welcome-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M20 4c-7.5 0-13 3.6-14.6 9.7-.5 1.8-.6 3.5-.4 5.1l-1.7 1.7 1.4 1.4 1.7-1.7c1.6.2 3.3.1 5.1-.4C17.6 18.2 20 12.6 20 4Zm-8.8 13.6c-1.2.3-2.3.4-3.4.3l6.4-6.4-1.4-1.4-6.4 6.4c-.1-1.1 0-2.2.3-3.4C8.1 8.8 12 6.4 17.9 6.1c-.4 5.8-2.6 10.2-6.7 11.5Z"/></svg>
+      </span>
+      <h2>Bienvenue</h2>
+      <p class="welcome-lead">Vos photos et vidéos seront rangées dans ce dossier :</p>
+      <div class="welcome-path">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+        <span id="w-path"></span>
+      </div>
+      <p id="w-warning" class="welcome-warning" hidden></p>
+      <p class="welcome-note">L’application y crée les dossiers « À classer », « À vérifier » et « Doublons », puis range vos photos par année et par mois. Elles restent des fichiers normaux, visibles dans l’Explorateur.</p>
+      <label id="w-shortcut-row" class="welcome-check" hidden>
+        <input type="checkbox" id="w-shortcut" checked> Créer un raccourci sur le Bureau
+      </label>
+      <p id="w-error" class="welcome-error" hidden></p>
+      <div class="welcome-actions">
+        <button id="w-confirm" class="btn btn-primary">Ranger mes photos ici</button>
+        <button id="w-choose" class="btn btn-soft">Choisir un autre dossier…</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="drop" class="drop" hidden>
+    <div>Déposez vos photos ici<br><small>Elles seront copiées puis rangées automatiquement</small></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
