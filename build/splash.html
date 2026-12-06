@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Fraunces"; src: url("../src/ui/fonts/fraunces.woff2") format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; width: 520px; height: 300px; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #2e3430;
+    background:
+      radial-gradient(420px 260px at 100% 0%, #e4ebe5, transparent 70%),
+      radial-gradient(380px 240px at 0% 100%, #efe7dc, transparent 70%),
+      #f6f4ef;
+  }
+  .mark { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: #e4ebe5; color: #557060; }
+  h1 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 450; font-size: 34px; letter-spacing: -.01em; font-variation-settings: "SOFT" 100, "opsz" 72; }
+  p { margin: 0; font-size: 15px; color: #858b85; }
+  .bar { width: 160px; height: 4px; border-radius: 4px; background: #e4ebe5; overflow: hidden; margin-top: 6px; }
+  .bar div { width: 45%; height: 100%; border-radius: 4px; background: #6b8a76; }
+</style>
+</head>
+<body>
+  <div class="mark">
+    <svg viewBox="0 0 24 24" width="32" height="32"><path fill="currentColor" d="M20 4c-7.5 0-13 3.6-14.6 9.7-.5 1.8-.6 3.5-.4 5.1l-1.7 1.7 1.4 1.4 1.7-1.7c1.6.2 3.3.1 5.1-.4C17.6 18.2 20 12.6 20 4Zm-8.8 13.6c-1.2.3-2.3.4-3.4.3l6.4-6.4-1.4-1.4-6.4 6.4c-.1-1.1 0-2.2.3-3.4C8.1 8.8 12 6.4 17.9 6.1c-.4 5.8-2.6 10.2-6.7 11.5Z"/></svg>
+  </div>
+  <h1>Photos de famille</h1>
+  <p>Ouverture en cours, un instant…</p>
+  <div class="bar"><div></div></div>
+</body>
+</html>

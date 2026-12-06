@@ -71,7 +71,7 @@ async function runSync({ quiet }) {
 
 // Au retour sur la fenêtre (après un passage dans l'Explorateur), on revérifie discrètement.
 async function syncOnFocus() {
-  if (busy || Date.now() - lastSync < 10000) return;
+  if (!lib || busy || Date.now() - lastSync < 10000) return;
   const r = await exclusive(() => runSync({ quiet: true })).catch(() => null);
   if (r && !r.busy && (r.ajoutees || r.retirees || r.deplacees || r.doublons)) send('library:changed', r);
 }
@@ -121,6 +121,11 @@ function registerIpc() {
   safeHandle('item:show', (_e, id) => {
     if (lib.items[id]) shell.showItemInFolder(lib.abs(lib.items[id].path));
   });
+  safeHandle('item:openExternal', async (_e, id) => {
+    if (!lib.items[id]) return;
+    const err = await shell.openPath(lib.abs(lib.items[id].path)); // application par défaut de Windows
+    if (err) throw new Error(err);
+  });
   safeHandle('folder:open', (_e, which) => shell.openPath(lib.paths[which] || lib.root));
 }
 
@@ -161,10 +166,87 @@ async function firstSync() {
   return null;
 }
 
+// ---------- Premier lancement ----------
+let releaseReady;
+let pendingRoot = null; // dossier proposé, pas encore confirmé
+
+// Ouvre la bibliothèque (crée ses dossiers si besoin) puis lance la première synchronisation.
+async function startLibrary(root) {
+  lib = await new Library(root).open();
+  pendingRoot = null;
+  firstSync().then(releaseReady, (e) => releaseReady(`La vérification de la bibliothèque a échoué : ${e.message}`));
+}
+
+// Le dossier choisi est-il un endroit risqué pour garder ses photos ?
+function locationWarning(root) {
+  const inside = (dir) => {
+    try { const d = app.getPath(dir).toLowerCase(); const r = root.toLowerCase(); return r === d || r.startsWith(d + path.sep); } catch { return false; }
+  };
+  if (inside('temp')) return 'Ce dossier est un dossier temporaire : Windows peut le vider. Choisissez un autre dossier.';
+  if (inside('downloads')) return 'Ce dossier est « Téléchargements ». Il vaut mieux un dossier réservé à vos photos, par exemple « Photos de famille » sur votre disque.';
+  if (inside('desktop')) return 'Ce dossier est le Bureau. Il vaut mieux un dossier réservé à vos photos, par exemple « Photos de famille » sur votre disque.';
+  return null;
+}
+
+const portableExe = () => process.env.PORTABLE_EXECUTABLE_FILE || null;
+
+function createDesktopShortcut(target) {
+  if (process.platform !== 'win32' || !target) return;
+  shell.writeShortcutLink(path.join(app.getPath('desktop'), 'Photos de famille.lnk'), 'replace', {
+    target, description: 'Mes photos et vidéos de famille', icon: target, iconIndex: 0,
+  });
+}
+
+function registerSetupIpc() {
+  safeHandle('setup:status', () => ({
+    isNew: !lib,
+    root: lib ? lib.root : pendingRoot,
+    warning: lib ? null : locationWarning(pendingRoot),
+    canShortcut: !!portableExe(),
+  }));
+
+  safeHandle('setup:confirm', async (_e, { shortcut } = {}) => {
+    try {
+      await startLibrary(pendingRoot);
+    } catch (e) {
+      throw new Error(`Impossible de créer la bibliothèque ici (${e.code || e.message}). Choisissez un autre dossier.`);
+    }
+    if (shortcut) createDesktopShortcut(portableExe());
+    return { ok: true };
+  });
+
+  // Autre dossier : l'app s'y copie elle-même (la bibliothèque est toujours à côté de l'app),
+  // crée le raccourci sur le Bureau, puis redémarre depuis ce dossier.
+  safeHandle('setup:choose', async (_e, { shortcut } = {}) => {
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Où ranger vos photos ?',
+      buttonLabel: 'Ranger mes photos ici',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (res.canceled || !res.filePaths[0]) return { canceled: true };
+    const dir = res.filePaths[0];
+    const exe = portableExe();
+    if (!exe) {
+      // Développement : pas d'exe à déplacer, on utilise directement le dossier.
+      pendingRoot = dir;
+      return { root: dir, warning: locationWarning(dir) };
+    }
+    const target = path.join(dir, path.basename(exe));
+    if (path.resolve(target).toLowerCase() !== path.resolve(exe).toLowerCase()) {
+      await fsp.copyFile(exe, target);
+    }
+    if (shortcut) createDesktopShortcut(target);
+    app.releaseSingleInstanceLock();
+    require('child_process').spawn(target, [], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => app.quit(), 300);
+    return { relaunching: true, root: dir };
+  });
+}
+
 async function devScreenshot() {
   // Développement uniquement : FP_SCREENSHOT=fichier.png [FP_SCRIPT="code js"] capture la fenêtre et quitte.
   if (app.isPackaged || !process.env.FP_SCREENSHOT) return;
-  await ready;
+  if (lib) await ready;
   await new Promise((r) => setTimeout(r, 2500));
   if (process.env.FP_SCRIPT) {
     await win.webContents.executeJavaScript(process.env.FP_SCRIPT);
@@ -177,21 +259,28 @@ async function devScreenshot() {
 
 app.whenReady().then(async () => {
   if (!app.hasSingleInstanceLock()) return;
-  try {
-    lib = await new Library(libraryRoot()).open();
-  } catch (e) {
-    dialog.showErrorBox('Photos de famille',
-      `Impossible d'ouvrir la bibliothèque dans :\n${libraryRoot()}\n\n${e.message}\n\n` +
-      'Placez l’application dans un dossier où vous pouvez écrire (par ex. sur le disque des photos).');
-    app.quit();
-    return;
-  }
-  protocol.handle('fp', createHandler(() => lib));
-  let releaseReady;
+  const root = path.resolve(libraryRoot());
   ready = new Promise((r) => { releaseReady = r; });
+  protocol.handle('fp', createHandler(() => lib));
   registerIpc();
+  registerSetupIpc();
+
+  if (await Library.exists(root)) {
+    // Bibliothèque déjà là : on l'ouvre directement.
+    try {
+      await startLibrary(root);
+    } catch (e) {
+      dialog.showErrorBox('Photos de famille',
+        `Impossible d'ouvrir la bibliothèque dans :\n${root}\n\n${e.message}\n\n` +
+        'Placez l’application dans un dossier où vous pouvez écrire (par ex. sur le disque des photos).');
+      app.quit();
+      return;
+    }
+  } else {
+    // Premier lancement ici : rien n'est créé avant que la personne ait confirmé l'emplacement.
+    pendingRoot = root;
+  }
   await createWindow();
-  firstSync().then(releaseReady, (e) => releaseReady(`La vérification de la bibliothèque a échoué : ${e.message}`));
   devScreenshot();
 });
 

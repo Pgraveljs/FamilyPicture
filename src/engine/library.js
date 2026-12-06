@@ -10,7 +10,9 @@ const FOLDERS = {
   review: '⚠️ À vérifier',
   duplicates: '🔁 Doublons',
   data: '.photos-de-famille',
+  other: '🗂️ Autres fichiers', // créé seulement si besoin
 };
+const CREATED_AT_OPEN = ['inbox', 'review', 'duplicates', 'data'];
 
 function hashFile(file) {
   return new Promise((resolve, reject) => {
@@ -47,8 +49,13 @@ class Library {
     this._running = null;
   }
 
+  // Y a-t-il déjà une bibliothèque dans ce dossier ?
+  static async exists(root) {
+    return exists(path.join(path.resolve(root), FOLDERS.data));
+  }
+
   async open() {
-    for (const p of Object.values(this.paths)) await fsp.mkdir(p, { recursive: true });
+    for (const k of CREATED_AT_OPEN) await fsp.mkdir(this.paths[k], { recursive: true });
     if (process.platform === 'win32') {
       // Cache le dossier technique dans l'Explorateur.
       require('child_process').spawnSync('attrib', ['+h', this.paths.data], { windowsHide: true });

@@ -250,7 +250,12 @@ function showCurrent() {
   if (!it) { closeViewer(); return; }
   const stage = $('#v-stage');
   if (it.type === 'video') {
-    stage.replaceChildren(el('video', { src: `fp://media/${it.id}`, controls: '', autoplay: '' }));
+    const video = el('video', { src: `fp://media/${it.id}`, controls: '', autoplay: '' });
+    // Formats que le lecteur intégré ne sait pas lire (AVI, MTS, WMV…) : on propose le lecteur de Windows.
+    const fallback = () => { if (stage.contains(video)) stage.replaceChildren(videoFallback(it)); };
+    video.addEventListener('error', fallback);
+    video.addEventListener('loadedmetadata', () => { if (!video.videoWidth) fallback(); });
+    stage.replaceChildren(video);
   } else {
     const img = el('img', { src: `fp://view/${it.id}`, alt: it.name });
     img.onerror = () => { img.onerror = null; img.src = `fp://thumb/${it.id}`; };
@@ -269,6 +274,22 @@ function showCurrent() {
   $('#v-date-input').value = '';
   $('#v-prev').disabled = state.viewerIndex <= 0;
   $('#v-next').disabled = state.viewerIndex >= state.list.length - 1;
+}
+
+function videoFallback(it) {
+  const img = el('img', { src: `fp://thumb/${it.id}`, alt: '', draggable: 'false' });
+  img.onerror = () => img.remove();
+  return el('div', { class: 'video-fallback' },
+    img,
+    el('p', {}, 'Cette vidéo ne peut pas être lue ici.'),
+    el('button', {
+      class: 'btn btn-primary',
+      onclick: async () => {
+        const res = await window.api.openExternal(it.id);
+        if (res?.error) showMessage('Impossible d’ouvrir la vidéo', res.error);
+      },
+    },
+      '▶  Ouvrir avec le lecteur de Windows'));
 }
 
 function move(delta) {
@@ -389,7 +410,7 @@ function showSummary(s) {
   line(`✅ ${plural(s.classes, 'photo rangée', 'photos rangées')}`);
   if (s.doublons) line(`🔁 ${plural(s.doublons, 'doublon mis de côté', 'doublons mis de côté')} (dossier « Doublons »)`);
   if (s.aVerifier) line(`⚠️ ${plural(s.aVerifier, 'photo sans date', 'photos sans date')} : voir « À vérifier »`);
-  if (s.ignores) line(`📄 ${plural(s.ignores, 'fichier ignoré', 'fichiers ignorés')} (pas une photo ni une vidéo)`);
+  if (s.ignores) line(`📄 ${plural(s.ignores, 'autre fichier', 'autres fichiers')} (pas des photos) mis dans « Autres fichiers »`);
   if (s.erreurs.length) line(`❗ ${plural(s.erreurs.length, 'fichier n’a pas pu être traité', 'fichiers n’ont pas pu être traités')} :`);
   for (const e of s.erreurs.slice(0, 5)) ul.append(el('li', { class: 'err' }, `${e.file} : ${e.message}`));
   if (s.erreurs.length > 5) ul.append(el('li', { class: 'err' }, `… et ${s.erreurs.length - 5} autres`));
@@ -481,12 +502,47 @@ window.addEventListener('resize', () => {
   resizeTimer = setTimeout(() => renderGrid({ keepScroll: true }), 250);
 });
 
+// ---------- Premier lancement ----------
+function showWelcome(status) {
+  $('#welcome').hidden = false;
+  const update = (root, warning) => {
+    $('#w-path').textContent = root;
+    $('#w-warning').textContent = warning || '';
+    $('#w-warning').hidden = !warning;
+  };
+  update(status.root, status.warning);
+  $('#w-shortcut-row').hidden = !status.canShortcut;
+  const opts = () => ({ shortcut: status.canShortcut && $('#w-shortcut').checked });
+  const fail = (msg) => { $('#w-error').textContent = msg; $('#w-error').hidden = false; };
+
+  $('#w-confirm').onclick = async () => {
+    $('#w-error').hidden = true;
+    const res = await window.api.setupConfirm(opts());
+    if (res?.error) { fail(res.error); return; }
+    $('#welcome').hidden = true;
+    start();
+  };
+  $('#w-choose').onclick = async () => {
+    $('#w-error').hidden = true;
+    const res = await window.api.setupChoose(opts());
+    if (res?.error) fail(res.error);
+    else if (res?.relaunching) $('#w-path').textContent = `${res.root} — redémarrage…`;
+    else if (res?.root) update(res.root, res.warning);
+  };
+}
+
 // ---------- Démarrage ----------
 (async () => {
+  const status = await window.api.setupStatus();
+  if (status?.isNew) showWelcome(status);
+  else start();
+})();
+
+async function start() {
   $('#title').textContent = 'Chargement…';
   const res = await reloadItems();
   if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
   setInterval(() => { if (document.hasFocus() && $('#modal').hidden) refreshInbox(); }, 4000);
   window.addEventListener('focus', refreshInbox);
-})();
+}

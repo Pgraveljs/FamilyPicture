@@ -37,6 +37,15 @@ async function freeName(dir, base, ext) {
   }
 }
 
+// Deux dates à moins de 2 minutes d'écart (une Live Photo dure 3 secondes).
+function sameMoment(a, b) {
+  const t = (d) => new Date(d.year, d.month - 1, d.day, d.hour, d.minute, d.second).getTime();
+  return Math.abs(t(a) - t(b)) <= 2 * 60 * 1000;
+}
+
+// Fichiers créés par Windows ou macOS, sans valeur : on peut les supprimer.
+const SYSTEM_JUNK = /^(thumbs\.db|desktop\.ini|\.ds_store|\._.*|\.picasa\.ini|ehthumbs(_vista)?\.db)$/i;
+
 async function readTags(file) {
   try { return await exiftool.read(file); } catch { return {}; }
 }
@@ -79,7 +88,16 @@ async function classifyInbox(lib, onProgress = () => {}) {
     try {
       const type = mediaType(file);
       if (!type) {
-        summary.ignores++;
+        // Pas une photo ni une vidéo : on ne le laisse pas traîner dans « À classer ».
+        if (SYSTEM_JUNK.test(path.basename(file))) {
+          await fsp.unlink(file).catch(() => {});
+        } else {
+          const dest = path.join(lib.paths.other, batch, path.relative(lib.paths.inbox, file));
+          await fsp.mkdir(path.dirname(dest), { recursive: true });
+          await fsp.rename(file, await freeName(path.dirname(dest), path.parse(dest).name, path.extname(dest)));
+          await lib.log({ action: 'autre fichier', from: path.relative(lib.paths.inbox, file) });
+          summary.ignores++;
+        }
         status = 'ignoré';
       } else {
         const hash = await hashFile(file);
@@ -91,8 +109,12 @@ async function classifyInbox(lib, onProgress = () => {}) {
           status = 'doublon';
         } else {
           const tags = await readTags(file);
-          const twin = type === 'video' ? twinOf.get(twinKey(file)) : null;
-          const found = twin ? { date: twin.date, source: 'live photo' } : findDate(tags, file, type);
+          const own = findDate(tags, file, type);
+          // Jumelle d'une Live Photo seulement si les dates concordent (ou si la vidéo n'en a pas) :
+          // le compteur IMG_xxxx de l'iPhone recommence après 9999.
+          let twin = type === 'video' ? twinOf.get(twinKey(file)) : null;
+          if (twin && own && !sameMoment(own.date, twin.date)) twin = null;
+          const found = twin ? { date: twin.date, source: 'live photo' } : own;
           const ext = path.extname(file).toLowerCase();
           let dest;
           if (found) {

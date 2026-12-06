@@ -180,6 +180,9 @@ select {
   max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .35); animation: fade .3s ease;
 }
+.video-fallback { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.video-fallback img { max-width: min(560px, 70vw); max-height: 50vh; border-radius: 14px; opacity: .55; box-shadow: none; }
+.video-fallback p { margin: 0; font-family: var(--serif); font-size: 22px; font-variation-settings: "SOFT" 100; }
 .viewer-close {
   position: absolute; top: 18px; right: 22px; z-index: 2; border: 0; width: 46px; height: 46px; border-radius: 50%;
   background: rgba(255, 255, 255, .12); backdrop-filter: blur(10px); color: #fff; font-size: 17px;
@@ -223,6 +226,37 @@ select {
 #m-file { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .summary { list-style: none; padding: 0; margin: 20px 0 24px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; }
 .summary .err { color: #a0544c; font-size: 14px; }
+
+/* ---------- Premier lancement ---------- */
+.btn-soft { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+.btn-soft:hover { background: var(--sage-mist); }
+.welcome {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px;
+  background:
+    radial-gradient(900px 500px at 85% 0%, var(--sage-soft), transparent 60%),
+    radial-gradient(800px 500px at 0% 100%, var(--sand), transparent 60%),
+    var(--bg);
+  animation: fade .3s ease;
+}
+.welcome-box {
+  width: min(620px, 100%); background: var(--panel); border-radius: 28px; padding: 40px 44px;
+  box-shadow: 0 30px 80px rgba(46, 52, 48, .12); border: 1px solid rgba(255, 255, 255, .8);
+  animation: rise .4s cubic-bezier(.2, .8, .2, 1);
+}
+.welcome-mark { width: 56px; height: 56px; border-radius: 18px; margin-bottom: 18px; }
+.welcome-box h2 { margin: 0 0 10px; font-family: var(--serif); font-weight: 450; font-size: 40px; letter-spacing: -.02em; font-variation-settings: "SOFT" 100, "opsz" 72; }
+.welcome-lead { margin: 0 0 12px; font-size: 17px; }
+.welcome-path {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px;
+  background: var(--sage-mist); color: var(--sage-deep); font-weight: 600; word-break: break-all; user-select: text;
+}
+.welcome-path svg { flex: none; }
+.welcome-warning { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: #f6ecdc; color: #7d5a26; font-size: 15px; line-height: 1.45; }
+.welcome-error { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: #f6e2df; color: #8a3f37; font-size: 15px; }
+.welcome-note { margin: 16px 0 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.welcome-check { display: flex; align-items: center; gap: 10px; margin-top: 18px; font-size: 15px; cursor: pointer; }
+.welcome-check input { width: 18px; height: 18px; accent-color: var(--sage); }
+.welcome-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
 
 /* ---------- Glisser-déposer ---------- */
 .drop {

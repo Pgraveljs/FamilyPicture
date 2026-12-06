@@ -98,6 +98,31 @@
     </div>
   </div>
 
+  <!-- Premier lancement : où ranger les photos ? -->
+  <div id="welcome" class="welcome" hidden>
+    <div class="welcome-box">
+      <span class="brand-mark welcome-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M20 4c-7.5 0-13 3.6-14.6 9.7-.5 1.8-.6 3.5-.4 5.1l-1.7 1.7 1.4 1.4 1.7-1.7c1.6.2 3.3.1 5.1-.4C17.6 18.2 20 12.6 20 4Zm-8.8 13.6c-1.2.3-2.3.4-3.4.3l6.4-6.4-1.4-1.4-6.4 6.4c-.1-1.1 0-2.2.3-3.4C8.1 8.8 12 6.4 17.9 6.1c-.4 5.8-2.6 10.2-6.7 11.5Z"/></svg>
+      </span>
+      <h2>Bienvenue</h2>
+      <p class="welcome-lead">Vos photos et vidéos seront rangées dans ce dossier :</p>
+      <div class="welcome-path">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+        <span id="w-path"></span>
+      </div>
+      <p id="w-warning" class="welcome-warning" hidden></p>
+      <p class="welcome-note">L’application y crée les dossiers « À classer », « À vérifier » et « Doublons », puis range vos photos par année et par mois. Elles restent des fichiers normaux, visibles dans l’Explorateur.</p>
+      <label id="w-shortcut-row" class="welcome-check" hidden>
+        <input type="checkbox" id="w-shortcut" checked> Créer un raccourci sur le Bureau
+      </label>
+      <p id="w-error" class="welcome-error" hidden></p>
+      <div class="welcome-actions">
+        <button id="w-confirm" class="btn btn-primary">Ranger mes photos ici</button>
+        <button id="w-choose" class="btn btn-soft">Choisir un autre dossier…</button>
+      </div>
+    </div>
+  </div>
+
   <div id="drop" class="drop" hidden>
     <div>Déposez vos photos ici<br><small>Elles seront copiées puis rangées automatiquement</small></div>
   </div>

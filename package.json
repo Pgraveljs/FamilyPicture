@@ -8,7 +8,9 @@
   "scripts": {
     "start": "electron .",
     "classer": "node scripts/classer.js",
-    "build": "electron-builder --win portable"
+    "build": "electron-builder --win portable",
+    "make-splash": "electron scripts/make-splash.js",
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "exiftool-vendored": "^29.0.0"
@@ -31,10 +33,15 @@
       "target": "portable"
     },
     "portable": {
-      "artifactName": "Photos de famille.exe"
+      "artifactName": "Photos de famille.exe",
+      "splashImage": "build/splash.bmp"
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ]
   }
 }

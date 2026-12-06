@@ -2,6 +2,9 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  setupStatus: () => ipcRenderer.invoke('setup:status'),
+  setupConfirm: (opts) => ipcRenderer.invoke('setup:confirm', opts),
+  setupChoose: (opts) => ipcRenderer.invoke('setup:choose', opts),
   info: () => ipcRenderer.invoke('library:info'),
   list: () => ipcRenderer.invoke('library:list'),
   classify: () => ipcRenderer.invoke('classify:run'),
@@ -9,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   setFavorite: (id, fav) => ipcRenderer.invoke('item:favorite', id, fav),
   setDate: (id, date) => ipcRenderer.invoke('item:setDate', id, date),
   showInFolder: (id) => ipcRenderer.invoke('item:show', id),
+  openExternal: (id) => ipcRenderer.invoke('item:openExternal', id),
   openFolder: (which) => ipcRenderer.invoke('folder:open', which),
   on: (channel, fn) => {
     const allowed = [
