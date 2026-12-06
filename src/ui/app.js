@@ -130,10 +130,12 @@ function renderDevices() {
 // ---------- Grille ----------
 let observer = null;
 
-function renderGrid() {
+// keepScroll : on garde la position (fermeture de la visionneuse, redimensionnement, rechargement).
+function renderGrid({ keepScroll = false } = {}) {
   computeList();
   const grid = $('#grid');
   const empty = $('#empty');
+  const previousScroll = grid.scrollTop;
   grid.replaceChildren();
   grid.scrollTop = 0;
   observer?.disconnect();
@@ -190,6 +192,7 @@ function renderGrid() {
     grid.append(section);
     observer.observe(section);
   }
+  if (keepScroll) grid.scrollTop = previousScroll;
 }
 
 function fillSection(section) {
@@ -197,7 +200,7 @@ function fillSection(section) {
   const tiles = section.querySelector('.tiles');
   const frag = document.createDocumentFragment();
   items.forEach((it, i) => {
-    const img = el('img', { loading: 'lazy', decoding: 'async', alt: '', src: `fp://thumb/${it.id}` });
+    const img = el('img', { loading: 'lazy', decoding: 'async', draggable: 'false', alt: '', src: `fp://thumb/${it.id}` });
     const btn = el('button', { class: 'tile', 'data-id': it.id, title: it.name, onclick: () => openViewer(start + i) }, img);
     img.onload = () => img.classList.add('loaded');
     img.onerror = () => btn.classList.add('broken');
@@ -239,7 +242,7 @@ function openViewer(index) {
 function closeViewer() {
   $('#viewer').hidden = true;
   $('#v-stage').replaceChildren();
-  if (state.dirty) { state.dirty = false; renderSidebar(); renderGrid(); }
+  if (state.dirty) { state.dirty = false; renderSidebar(); renderGrid({ keepScroll: true }); }
 }
 
 function showCurrent() {
@@ -277,7 +280,12 @@ async function toggleFavorite() {
   const it = state.list[state.viewerIndex];
   if (!it) return;
   it.fav = !it.fav;
-  await window.api.setFavorite(it.id, it.fav);
+  const res = await window.api.setFavorite(it.id, it.fav);
+  if (res?.error) {
+    it.fav = !it.fav;
+    showMessage('Le favori n’a pas pu être enregistré', res.error);
+    return;
+  }
   const tile = document.querySelector(`.tile[data-id="${it.id}"]`);
   if (tile) {
     tile.querySelector('.heart')?.remove();
@@ -292,16 +300,14 @@ $('#v-setdate').addEventListener('submit', async (e) => {
   const it = state.list[state.viewerIndex];
   const [year, month, day] = $('#v-date-input').value.split('-').map(Number);
   if (!it || !year) return;
-  try {
-    const updated = await window.api.setDate(it.id, { year, month, day });
-    Object.assign(it, updated);
-    state.list.splice(state.viewerIndex, 1); // elle quitte « À vérifier »
-    state.dirty = true;
-    if (state.viewerIndex >= state.list.length) state.viewerIndex = state.list.length - 1;
-    if (state.viewerIndex < 0) closeViewer(); else showCurrent();
-  } catch (err) {
-    alert(`Impossible de ranger cette photo :\n${err.message}`);
-  }
+  const res = await window.api.setDate(it.id, { year, month, day });
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de ranger cette photo', res.error); return; }
+  Object.assign(it, res.item);
+  state.list.splice(state.viewerIndex, 1); // elle quitte « À vérifier »
+  state.dirty = true;
+  if (state.viewerIndex >= state.list.length) state.viewerIndex = state.list.length - 1;
+  if (state.viewerIndex < 0) closeViewer(); else showCurrent();
 });
 
 $('#v-close').onclick = closeViewer;
@@ -311,9 +317,10 @@ $('#v-fav').onclick = toggleFavorite;
 $('#v-show').onclick = () => window.api.showInFolder(state.list[state.viewerIndex]?.id);
 
 document.addEventListener('keydown', (e) => {
-  if ($('#viewer').hidden || e.target.tagName === 'INPUT') return;
-  if (e.key === 'Escape') closeViewer();
-  else if (e.key === 'ArrowLeft') move(-1);
+  if ($('#viewer').hidden) return;
+  if (e.key === 'Escape') { closeViewer(); return; }
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft') move(-1);
   else if (e.key === 'ArrowRight') move(1);
   else if (e.key.toLowerCase() === 'f') toggleFavorite();
 });
@@ -323,6 +330,7 @@ let inboxCount = 0;
 
 async function refreshInbox() {
   const info = await window.api.info();
+  if (!info || info.error) return;
   inboxCount = info.inbox;
   const card = $('#inbox-card');
   card.classList.toggle('has-items', inboxCount > 0);
@@ -335,8 +343,13 @@ async function refreshInbox() {
   $('#btn-classify').hidden = inboxCount === 0;
 }
 
+const BUSY_TEXT = 'Une autre opération est en cours. Réessayez dans quelques secondes.';
+
 function showModal(title) {
   $('#modal').hidden = false;
+  $('#m-bar').parentElement.hidden = false;
+  $('#m-count').hidden = false;
+  $('#m-file').hidden = false;
   $('#m-title').textContent = title;
   $('#m-bar').style.width = '0';
   $('#m-count').textContent = '';
@@ -345,8 +358,27 @@ function showModal(title) {
   $('#m-close').hidden = true;
 }
 
+// Message simple dans la fenêtre centrale, avec un bouton pour la fermer.
+function showMessage(title, text) {
+  showModal(title);
+  $('#m-bar').parentElement.hidden = true;
+  $('#m-count').hidden = true;
+  $('#m-file').hidden = true;
+  $('#m-summary').replaceChildren(el('li', {}, text));
+  $('#m-summary').hidden = false;
+  $('#m-close').textContent = 'D’accord';
+  $('#m-close').hidden = false;
+}
+
 function showSummary(s) {
   if (!s) { $('#modal').hidden = true; return; }
+  if (s.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (s.error) {
+    showMessage('Le classement n’a pas pu se faire',
+      `${s.error} — Vos photos ne sont pas perdues : celles qui n’ont pas été rangées sont toujours dans « À classer ».`);
+    return;
+  }
+  $('#m-close').textContent = 'Voir mes photos';
   $('#m-title').textContent = 'Classement terminé ✓';
   $('#m-bar').style.width = '100%';
   $('#m-count').textContent = '';
@@ -358,17 +390,26 @@ function showSummary(s) {
   if (s.doublons) line(`🔁 ${plural(s.doublons, 'doublon mis de côté', 'doublons mis de côté')} (dossier « Doublons »)`);
   if (s.aVerifier) line(`⚠️ ${plural(s.aVerifier, 'photo sans date', 'photos sans date')} : voir « À vérifier »`);
   if (s.ignores) line(`📄 ${plural(s.ignores, 'fichier ignoré', 'fichiers ignorés')} (pas une photo ni une vidéo)`);
-  for (const e of s.erreurs.slice(0, 5)) ul.append(el('li', { class: 'err' }, `Erreur : ${e.file} : ${e.message}`));
+  if (s.erreurs.length) line(`❗ ${plural(s.erreurs.length, 'fichier n’a pas pu être traité', 'fichiers n’ont pas pu être traités')} :`);
+  for (const e of s.erreurs.slice(0, 5)) ul.append(el('li', { class: 'err' }, `${e.file} : ${e.message}`));
+  if (s.erreurs.length > 5) ul.append(el('li', { class: 'err' }, `… et ${s.erreurs.length - 5} autres`));
   ul.hidden = false;
   $('#m-close').hidden = false;
 }
 
-async function afterClassify(summary) {
-  showSummary(summary);
-  state.items = await window.api.list();
+async function reloadItems({ keepScroll = false } = {}) {
+  const res = await window.api.list();
+  if (res?.error) { showMessage('Impossible de lire la bibliothèque', res.error); return null; }
+  state.items = res.items;
   renderDevices();
   renderSidebar();
-  renderGrid();
+  renderGrid({ keepScroll });
+  return res;
+}
+
+async function afterClassify(summary) {
+  showSummary(summary);
+  if (summary && !summary.busy) await reloadItems();
   refreshInbox();
 }
 
@@ -377,6 +418,24 @@ $('#btn-open-inbox').onclick = () => window.api.openFolder('inbox');
 $('#m-close').onclick = () => { $('#modal').hidden = true; };
 
 window.api.on('import:copying', () => showModal('Copie des photos…'));
+window.api.on('import:progress', ({ done, file }) => {
+  $('#m-count').textContent = plural(done, 'fichier copié', 'fichiers copiés');
+  $('#m-file').textContent = file;
+});
+window.api.on('sync:start', ({ total }) => {
+  showModal('Mise à jour de la bibliothèque…');
+  $('#m-count').textContent = plural(total, 'fichier à examiner', 'fichiers à examiner');
+});
+window.api.on('sync:progress', ({ done, total }) => {
+  $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+});
+window.api.on('sync:end', () => { if ($('#m-close').hidden) $('#modal').hidden = true; });
+// Des photos ont été ajoutées, supprimées ou déplacées dans l'Explorateur : on recharge sans perdre sa place.
+window.api.on('library:changed', () => {
+  if ($('#viewer').hidden) reloadItems({ keepScroll: true });
+  else state.dirty = true;
+});
 window.api.on('classify:start', () => showModal('Classement en cours…'));
 window.api.on('classify:progress', ({ done, total, file }) => {
   $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
@@ -414,17 +473,19 @@ function applyZoom(v) { document.documentElement.style.setProperty('--tile', `${
 try { const z = localStorage.getItem('zoom'); if (z) zoom.value = z; } catch { /* rien */ }
 applyZoom(zoom.value);
 zoom.oninput = () => applyZoom(zoom.value);
-zoom.onchange = () => { try { localStorage.setItem('zoom', zoom.value); } catch { /* rien */ } renderGrid(); };
+zoom.onchange = () => { try { localStorage.setItem('zoom', zoom.value); } catch { /* rien */ } renderGrid({ keepScroll: true }); };
 
 let resizeTimer;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderGrid, 250); });
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => renderGrid({ keepScroll: true }), 250);
+});
 
 // ---------- Démarrage ----------
 (async () => {
-  state.items = await window.api.list();
-  renderDevices();
-  renderSidebar();
-  renderGrid();
+  $('#title').textContent = 'Chargement…';
+  const res = await reloadItems();
+  if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
   setInterval(() => { if (document.hasFocus() && $('#modal').hidden) refreshInbox(); }, 4000);
   window.addEventListener('focus', refreshInbox);

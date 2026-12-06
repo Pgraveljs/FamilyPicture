@@ -160,4 +160,4 @@ async function setDate(lib, hash, date) {
   return rec;
 }
 
-module.exports = { classifyInbox, setDate, exiftool };
+module.exports = { classifyInbox, setDate, exiftool, readTags, safeMove, freeName, stamp };

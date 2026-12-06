@@ -39,8 +39,12 @@ class Library {
       Object.entries(FOLDERS).map(([k, v]) => [k, path.join(this.root, v)]),
     );
     this.indexFile = path.join(this.paths.data, 'index.json');
+    this.backupFile = path.join(this.paths.data, 'index.copie-de-secours.json');
     this.journalFile = path.join(this.paths.data, 'journal.jsonl');
-    this.items = {}; // empreinte -> { path (relatif), type, date, make, model }
+    this.items = Object.create(null); // empreinte -> { path (relatif), type, date, make, model, favorite }
+    this.recovered = null; // null | 'backup' | 'rebuild' : l'index a dû être réparé à l'ouverture
+    this._pending = null;
+    this._running = null;
   }
 
   async open() {
@@ -49,10 +53,19 @@ class Library {
       // Cache le dossier technique dans l'Explorateur.
       require('child_process').spawnSync('attrib', ['+h', this.paths.data], { windowsHide: true });
     }
-    try {
-      this.items = JSON.parse(await fsp.readFile(this.indexFile, 'utf8')).items || {};
-    } catch {
-      this.items = {};
+    const main = await readIndex(this.indexFile);
+    if (main) {
+      this.items = main;
+      // Index lisible : on en garde une copie de secours pour la prochaine fois.
+      await fsp.copyFile(this.indexFile, this.backupFile).catch(() => {});
+    } else if (await exists(this.indexFile)) {
+      // Index abîmé : on le met de côté et on repart de la copie de secours si possible.
+      // Les photos manquantes ou en trop seront retrouvées par la synchronisation (sync.js).
+      await fsp.rename(this.indexFile, `${this.indexFile}.abime-${Date.now()}`).catch(() => {});
+      const backup = await readIndex(this.backupFile);
+      this.items = backup || Object.create(null);
+      this.recovered = backup ? 'backup' : 'rebuild';
+      await this.log({ action: 'index réparé', depuis: this.recovered });
     }
     return this;
   }
@@ -61,10 +74,25 @@ class Library {
 
   add(hash, record) { this.items[hash] = record; }
 
-  async save() {
-    const tmp = this.indexFile + '.tmp';
-    await fsp.writeFile(tmp, JSON.stringify({ version: 1, items: this.items }));
-    await fsp.rename(tmp, this.indexFile);
+  remove(hash) { delete this.items[hash]; }
+
+  // Les sauvegardes passent une par une ; plusieurs demandes rapprochées n'en font qu'une.
+  save() {
+    if (this._pending) return this._pending;
+    const previous = this._running || Promise.resolve();
+    const job = previous.catch(() => {}).then(async () => {
+      this._pending = null;
+      this._running = job;
+      try {
+        const tmp = `${this.indexFile}.tmp`;
+        await fsp.writeFile(tmp, JSON.stringify({ version: 1, items: this.items }));
+        await fsp.rename(tmp, this.indexFile);
+      } finally {
+        if (this._running === job) this._running = null;
+      }
+    });
+    this._pending = job;
+    return job;
   }
 
   async log(entry) {
@@ -93,6 +121,18 @@ class Library {
     let n = 0;
     for await (const f of walk(this.paths.inbox)) if (mediaType(f)) n++;
     return n;
+  }
+}
+
+async function exists(p) { try { await fsp.access(p); return true; } catch { return false; } }
+
+async function readIndex(file) {
+  try {
+    const data = JSON.parse(await fsp.readFile(file, 'utf8'));
+    if (!data || typeof data.items !== 'object') return null;
+    return Object.assign(Object.create(null), data.items);
+  } catch {
+    return null;
   }
 }
 

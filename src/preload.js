@@ -11,7 +11,10 @@ contextBridge.exposeInMainWorld('api', {
   showInFolder: (id) => ipcRenderer.invoke('item:show', id),
   openFolder: (which) => ipcRenderer.invoke('folder:open', which),
   on: (channel, fn) => {
-    const allowed = ['classify:start', 'classify:progress', 'import:copying'];
+    const allowed = [
+      'classify:start', 'classify:progress', 'import:copying', 'import:progress',
+      'sync:start', 'sync:progress', 'sync:end', 'library:changed',
+    ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });
