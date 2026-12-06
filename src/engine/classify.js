@@ -1,0 +1,138 @@
+// Moteur de classement : vide le dossier « À classer » et range chaque photo/vidéo
+// dans Année\Mois, en détectant les doublons. Ne supprime jamais une photo :
+// les doublons sont déplacés dans « Doublons ».
+const fsp = require('fs/promises');
+const path = require('path');
+const { ExifTool } = require('exiftool-vendored');
+const { mediaType } = require('./media');
+const { findDate, monthFolder, baseName, toIso } = require('./dates');
+const { hashFile, walk } = require('./library');
+
+const exiftool = new ExifTool({ taskTimeoutMillis: 60000 });
+
+// Déplacement sûr. Sur le même disque, un renommage est instantané et atomique.
+// Entre deux disques : copie, vérification de l'empreinte, puis suppression de l'original.
+async function safeMove(src, dest, expectedHash) {
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  try {
+    await fsp.rename(src, dest);
+    return;
+  } catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+  }
+  await fsp.copyFile(src, dest, require('fs').constants.COPYFILE_EXCL);
+  const check = await hashFile(dest);
+  if (check !== expectedHash) {
+    await fsp.unlink(dest).catch(() => {});
+    throw new Error('La copie ne correspond pas à l’original');
+  }
+  await fsp.unlink(src);
+}
+
+// Trouve un nom libre : 2024-07-14_153022.jpg, puis _2, _3...
+async function freeName(dir, base, ext) {
+  for (let i = 1; ; i++) {
+    const name = i === 1 ? `${base}${ext}` : `${base}_${i}${ext}`;
+    try { await fsp.access(path.join(dir, name)); } catch { return path.join(dir, name); }
+  }
+}
+
+async function readTags(file) {
+  try { return await exiftool.read(file); } catch { return {}; }
+}
+
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}`;
+}
+
+async function removeEmptyDirs(dir, keep) {
+  let entries;
+  try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) if (e.isDirectory()) await removeEmptyDirs(path.join(dir, e.name), keep);
+  if (dir !== keep && (await fsp.readdir(dir)).length === 0) await fsp.rmdir(dir).catch(() => {});
+}
+
+/**
+ * Classe tout le contenu du dossier « À classer ».
+ * onProgress({ done, total, file, status }) est appelé après chaque fichier.
+ * Renvoie un résumé { classes, doublons, aVerifier, ignores, erreurs: [] }.
+ */
+async function classifyInbox(lib, onProgress = () => {}) {
+  const summary = { classes: 0, doublons: 0, aVerifier: 0, ignores: 0, erreurs: [] };
+  const batch = stamp();
+
+  const files = [];
+  for await (const f of walk(lib.paths.inbox)) files.push(f);
+
+  // Live Photos iPhone : IMG_1234.HEIC + IMG_1234.MOV doivent rester ensemble.
+  // On traite les photos d'abord, et la vidéo jumelle reprend le nom de sa photo.
+  const order = (f) => (mediaType(f) === 'photo' ? 0 : 1);
+  files.sort((a, b) => order(a) - order(b));
+  const twinOf = new Map(); // "dossier/nom-sans-extension" -> { date, destBase, destDir }
+  const twinKey = (f) => path.join(path.dirname(f), path.parse(f).name).toLowerCase();
+
+  let done = 0;
+  for (const file of files) {
+    let status;
+    try {
+      const type = mediaType(file);
+      if (!type) {
+        summary.ignores++;
+        status = 'ignoré';
+      } else {
+        const hash = await hashFile(file);
+        if (lib.has(hash)) {
+          const dest = path.join(lib.paths.duplicates, batch, path.relative(lib.paths.inbox, file));
+          await safeMove(file, await freeName(path.dirname(dest), path.parse(dest).name, path.extname(dest)), hash);
+          await lib.log({ action: 'doublon', from: path.relative(lib.paths.inbox, file), same: lib.items[hash].path });
+          summary.doublons++;
+          status = 'doublon';
+        } else {
+          const tags = await readTags(file);
+          const twin = type === 'video' ? twinOf.get(twinKey(file)) : null;
+          const found = twin ? { date: twin.date, source: 'live photo' } : findDate(tags, file, type);
+          const ext = path.extname(file).toLowerCase();
+          let dest;
+          if (found) {
+            const dir = path.join(lib.root, monthFolder(found.date));
+            dest = twin
+              ? await freeName(twin.destDir, twin.destBase, ext)
+              : await freeName(dir, baseName(found.date, path.parse(file).name), ext);
+            if (type === 'photo') {
+              twinOf.set(twinKey(file), { date: found.date, destDir: dir, destBase: path.parse(dest).name });
+            }
+          } else {
+            dest = await freeName(lib.paths.review, path.parse(file).name, ext);
+          }
+          await safeMove(file, dest, hash);
+          lib.add(hash, {
+            path: lib.rel(dest),
+            type,
+            date: found ? toIso(found.date) : null,
+            dateSource: found ? found.source : null,
+            make: tags.Make || null,
+            model: tags.Model || null,
+            added: new Date().toISOString(),
+          });
+          await lib.log({ action: found ? 'classé' : 'à vérifier', from: path.relative(lib.paths.inbox, file), to: lib.rel(dest) });
+          if (found) { summary.classes++; status = 'classé'; } else { summary.aVerifier++; status = 'à vérifier'; }
+        }
+      }
+    } catch (e) {
+      summary.erreurs.push({ file: path.relative(lib.paths.inbox, file), message: e.message });
+      status = 'erreur';
+    }
+    done++;
+    if (done % 25 === 0) await lib.save(); // sauvegarde régulière de l'index
+    onProgress({ done, total: files.length, file: path.relative(lib.paths.inbox, file), status });
+  }
+
+  await lib.save();
+  await removeEmptyDirs(lib.paths.inbox, lib.paths.inbox);
+  return summary;
+}
+
+
+module.exports = { classifyInbox, exiftool };

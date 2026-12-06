@@ -1,0 +1,14 @@
+{
+  "name": "family-picture",
+  "productName": "Photos de famille",
+  "version": "0.1.0",
+  "description": "Range et affiche les photos et vidéos de famille, en local.",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "classer": "node scripts/classer.js"
+  },
+  "dependencies": {
+    "exiftool-vendored": "^29.0.0"
+  }
+}
