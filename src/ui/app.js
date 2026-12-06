@@ -9,11 +9,16 @@ const dayFmt = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric
 
 const state = {
   items: [],
-  view: 'all',      // all | favorites | review
+  view: 'all',      // all | review | trash | duplicates
+  favOnly: false,   // ♥ Favoris seulement (combinable avec année/mois)
   year: null,
   month: null,      // 1..12
   type: 'all',      // all | photo | video
   device: '',
+  search: '',
+  from: '',         // période « du » (AAAA-MM-JJ)
+  to: '',           // période « au »
+  dups: { count: 0, bytes: 0 },
   list: [],         // éléments affichés, dans l'ordre
   viewerIndex: -1,
   dirty: false,
@@ -52,19 +57,54 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
+function formatSize(bytes) {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toLocaleString('fr-CA', { maximumFractionDigits: 1 })} Go`;
+  return `${Math.max(1, Math.round(bytes / 1024 ** 2)).toLocaleString('fr-CA')} Mo`;
+}
+
 // ---------- Filtres ----------
+// Texte de recherche sans accents ni majuscules : « fevrier » trouve « Février ».
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function searchText(it) {
+  if (it._search == null) {
+    const m = monthOf(it);
+    it._search = norm([it.name, it.device || '', m ? MONTHS[m - 1] : '', yearOf(it) || ''].join(' '));
+  }
+  return it._search;
+}
+
+function activeFilterCount() {
+  return [state.search.trim(), state.from, state.to, state.favOnly].filter(Boolean).length;
+}
+
+// Filtres valables partout : type, appareil, recherche, période.
 function baseFiltered() {
-  return state.items.filter((it) =>
-    (state.type === 'all' || it.type === state.type) &&
-    (!state.device || it.device === state.device));
+  const words = norm(state.search).split(/\s+/).filter(Boolean);
+  return state.items.filter((it) => {
+    if (state.type !== 'all' && it.type !== state.type) return false;
+    if (state.device && it.device !== state.device) return false;
+    if (words.length && !words.every((w) => searchText(it).includes(w))) return false;
+    if (state.from || state.to) {
+      const day = it.date ? it.date.slice(0, 10) : null;
+      if (!day || (state.from && day < state.from) || (state.to && day > state.to)) return false;
+    }
+    return true;
+  });
+}
+
+// Photos de la bibliothèque (hors corbeille), avec date, après filtres et favoris.
+function datedFiltered() {
+  return baseFiltered().filter((i) => !i.trashed && i.date && (!state.favOnly || i.fav));
 }
 
 function computeList() {
-  let list = baseFiltered();
-  if (state.view === 'review') list = list.filter((i) => !i.date);
+  let list;
+  if (state.view === 'duplicates') list = [];
+  else if (state.view === 'trash') list = baseFiltered().filter((i) => i.trashed);
+  else if (state.view === 'review') list = baseFiltered().filter((i) => !i.trashed && !i.date);
   else {
-    list = list.filter((i) => i.date);
-    if (state.view === 'favorites') list = list.filter((i) => i.fav);
+    list = datedFiltered();
     if (state.year) list = list.filter((i) => yearOf(i) === state.year);
     if (state.month) list = list.filter((i) => monthOf(i) === state.month);
   }
@@ -74,18 +114,27 @@ function computeList() {
 
 // ---------- Barre de gauche ----------
 function renderSidebar() {
-  const dated = state.items.filter((i) => i.date);
-  $('#count-all').textContent = nf.format(dated.length);
-  $('#count-fav').textContent = nf.format(state.items.filter((i) => i.fav).length);
-  const review = state.items.filter((i) => !i.date).length;
+  const live = state.items.filter((i) => !i.trashed);
+  $('#count-all').textContent = nf.format(live.filter((i) => i.date).length);
+  $('#count-fav').textContent = nf.format(live.filter((i) => i.fav).length);
+  const review = live.filter((i) => !i.date).length;
   $('#count-review').textContent = review ? nf.format(review) : '';
   $('#nav-review').classList.toggle('attention', review > 0);
+  const trashed = state.items.length - live.length;
+  $('#count-trash').textContent = trashed ? nf.format(trashed) : '';
+  $('#count-dups').textContent = state.dups.count ? nf.format(state.dups.count) : '';
 
-  document.querySelectorAll('.nav-item').forEach((b) =>
-    b.classList.toggle('active', b.dataset.view === state.view && !state.year));
+  // « Favoris » est actif quand on filtre sur les favoris sans année choisie.
+  const activeNav = state.view !== 'all' ? state.view : (state.year ? null : (state.favOnly ? 'favorites' : 'all'));
+  document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === activeNav));
+  $('#f-fav').checked = state.favOnly;
+  const n = activeFilterCount();
+  $('#filters-badge').textContent = n;
+  $('#filters-badge').hidden = !n;
 
+  // Années et mois : comptés avec les filtres en cours (favoris, appareil, recherche…).
   const byYear = new Map();
-  for (const it of dated) {
+  for (const it of datedFiltered()) {
     const y = yearOf(it);
     if (!byYear.has(y)) byYear.set(y, new Map());
     const months = byYear.get(y);
@@ -140,16 +189,14 @@ function renderGrid({ keepScroll = false } = {}) {
   grid.scrollTop = 0;
   observer?.disconnect();
 
-  // Titre
-  let title = 'Toutes les photos';
-  if (state.view === 'favorites') title = 'Favoris';
-  if (state.view === 'review') title = 'À vérifier';
-  if (state.year) title = state.month ? `${MONTHS[state.month - 1]} ${state.year}` : String(state.year);
-  $('#title').textContent = title;
-  $('#subtitle').textContent = state.view === 'review'
-    ? 'Ces photos n’ont pas de date. Ouvrez-en une pour choisir sa date.'
-    : countLabel(state.list);
+  renderHeader();
 
+  if (state.view === 'duplicates') {
+    grid.hidden = true;
+    empty.hidden = false;
+    empty.replaceChildren(duplicatesPanel());
+    return;
+  }
   if (!state.list.length) {
     grid.hidden = true;
     empty.hidden = false;
@@ -195,6 +242,47 @@ function renderGrid({ keepScroll = false } = {}) {
   if (keepScroll) grid.scrollTop = previousScroll;
 }
 
+function renderHeader() {
+  const period = state.year ? (state.month ? `${MONTHS[state.month - 1]} ${state.year}` : String(state.year)) : null;
+  let title = period || 'Toutes les photos';
+  let subtitle = countLabel(state.list);
+  if (state.favOnly && state.view === 'all') title = period ? `Favoris · ${period}` : 'Favoris';
+  if (state.view === 'review') {
+    title = 'À vérifier';
+    subtitle = 'Ces photos n’ont pas de date. Ouvrez-en une pour choisir sa date.';
+  }
+  if (state.view === 'trash') {
+    title = 'Corbeille';
+    subtitle = state.list.length
+      ? `${countLabel(state.list)} · elles restent ici tant que la corbeille n’est pas vidée.`
+      : '';
+  }
+  if (state.view === 'duplicates') { title = 'Doublons'; subtitle = ''; }
+  $('#title').textContent = title;
+  $('#subtitle').textContent = subtitle;
+
+  const actions = $('#view-actions');
+  actions.replaceChildren();
+  if (state.view === 'trash' && state.list.length) {
+    actions.append(el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'));
+  }
+}
+
+function duplicatesPanel() {
+  const { count, bytes } = state.dups;
+  if (!count) {
+    return el('div', {}, el('h3', {}, 'Aucun doublon ✓'),
+      el('p', {}, 'Quand une photo déjà rangée est importée une deuxième fois, sa copie est mise de côté ici.'));
+  }
+  return el('div', { class: 'panel' },
+    el('h3', {}, plural(count, 'doublon', 'doublons')),
+    el('p', { class: 'big' }, `${plural(count, 'copie exacte', 'copies exactes')} de photos déjà rangées dans votre bibliothèque, qui ${count > 1 ? 'prennent' : 'prend'} ${formatSize(bytes)}.`),
+    el('p', {}, 'Ils ont été mis de côté pendant le classement. Avant de les supprimer, l’application vérifie à nouveau que chaque fichier est bien la copie exacte d’une photo toujours présente. Les autres sont gardés.'),
+    el('div', { class: 'actions' },
+      el('button', { class: 'btn btn-danger', onclick: deleteDuplicatesFlow }, 'Supprimer les doublons'),
+      el('button', { class: 'btn btn-soft', onclick: () => window.api.openFolder('duplicates') }, 'Voir le dossier')));
+}
+
 function fillSection(section) {
   const { items, start } = section._group;
   const tiles = section.querySelector('.tiles');
@@ -219,8 +307,13 @@ function emptyMessage() {
       el('p', {}, 'Pour commencer, glissez vos photos et vidéos sur cette fenêtre, ou copiez-les dans le dossier « À classer ». L’application les range automatiquement par année et par mois.'),
       el('button', { class: 'btn btn-primary', onclick: () => window.api.openFolder('inbox') }, 'Ouvrir le dossier « À classer »'));
   }
+  if (activeFilterCount() || state.device || state.type !== 'all') {
+    return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'),
+      el('button', { class: 'btn btn-soft', onclick: clearFilters }, 'Effacer les filtres'));
+  }
   if (state.view === 'review') return el('div', {}, el('h3', {}, 'Tout est en ordre ✓'), el('p', {}, 'Toutes vos photos ont une date.'));
-  if (state.view === 'favorites' && !state.year) {
+  if (state.view === 'trash') return el('div', {}, el('h3', {}, 'La corbeille est vide'), el('p', {}, 'Les photos que vous supprimez arrivent ici. Vous pouvez les remettre en place tant que la corbeille n’est pas vidée.'));
+  if (state.favOnly && !state.year) {
     return el('div', {}, el('h3', {}, 'Aucun favori pour l’instant'), el('p', {}, 'Ouvrez une photo et cliquez sur « ♡ Favori » pour la retrouver ici.'));
   }
   return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'));
@@ -270,7 +363,12 @@ function showCurrent() {
     .filter(Boolean).join('  ·  ');
   $('#v-fav').textContent = it.fav ? '♥ Favori' : '♡ Favori';
   $('#v-fav').classList.toggle('on', it.fav);
-  $('#v-setdate').hidden = !!it.date;
+  // Dans la corbeille : seulement « Remettre dans mes photos ».
+  $('#v-restore').hidden = !it.trashed;
+  $('#v-fav').hidden = it.trashed;
+  $('#v-trash').hidden = it.trashed;
+  $('#v-show').hidden = it.trashed;
+  $('#v-setdate').hidden = !!it.date || it.trashed;
   $('#v-date-input').value = '';
   $('#v-prev').disabled = state.viewerIndex <= 0;
   $('#v-next').disabled = state.viewerIndex >= state.list.length - 1;
@@ -331,6 +429,74 @@ $('#v-setdate').addEventListener('submit', async (e) => {
   if (state.viewerIndex < 0) closeViewer(); else showCurrent();
 });
 
+// Retire des éléments de la liste affichée en gardant la visionneuse sur la photo suivante.
+function dropFromList(ids) {
+  const gone = new Set(ids);
+  const before = state.list.slice(0, state.viewerIndex).filter((i) => gone.has(i.id)).length;
+  state.list = state.list.filter((i) => !gone.has(i.id));
+  state.viewerIndex = Math.min(state.viewerIndex - before, state.list.length - 1);
+  state.dirty = true;
+  if (state.viewerIndex < 0) closeViewer(); else showCurrent();
+}
+
+async function trashCurrent() {
+  const it = state.list[state.viewerIndex];
+  if (!it || it.trashed) return;
+  const ok = await confirmDialog(
+    it.type === 'video' ? 'Supprimer cette vidéo ?' : 'Supprimer cette photo ?',
+    'Elle sera mise dans la corbeille de l’application. Vous pourrez la remettre en place tant que la corbeille n’est pas vidée.',
+    'Mettre à la corbeille',
+  );
+  if (!ok) return;
+  const res = await window.api.trash(it.id);
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de supprimer', res.error); return; }
+  for (const x of state.items) if (res.ids.includes(x.id)) x.trashed = true;
+  dropFromList(res.ids);
+}
+
+async function restoreCurrent() {
+  const it = state.list[state.viewerIndex];
+  if (!it || !it.trashed) return;
+  const res = await window.api.restore(it.id);
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de remettre la photo', res.error); return; }
+  for (const x of state.items) if (res.ids.includes(x.id)) x.trashed = false;
+  dropFromList(res.ids);
+}
+
+async function emptyTrashFlow() {
+  const n = state.items.filter((i) => i.trashed).length;
+  const ok = await confirmDialog('Vider la corbeille ?',
+    `${plural(n, 'élément sera supprimé', 'éléments seront supprimés')} définitivement. Cette action ne peut pas être annulée.`,
+    'Vider la corbeille', true);
+  if (!ok) return;
+  const res = await window.api.emptyTrash();
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de vider la corbeille', res.error); return; }
+  state.items = state.items.filter((i) => !i.trashed);
+  renderSidebar();
+  renderGrid();
+  showMessage('Corbeille vidée', `${plural(res.count, 'fichier supprimé', 'fichiers supprimés')} · ${formatSize(res.bytes)} libérés.`);
+}
+
+async function deleteDuplicatesFlow() {
+  const ok = await confirmDialog('Supprimer les doublons ?',
+    `${plural(state.dups.count, 'copie exacte sera supprimée', 'copies exactes seront supprimées')} définitivement. Vos photos rangées ne sont pas touchées.`,
+    'Supprimer les doublons', true);
+  if (!ok) return;
+  const res = await window.api.deleteDuplicates();
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de supprimer les doublons', res.error); return; }
+  let text = `${plural(res.deleted, 'doublon supprimé', 'doublons supprimés')} · ${formatSize(res.bytes)} libérés.`;
+  if (res.kept) text += ` ${plural(res.kept, 'fichier a été gardé', 'fichiers ont été gardés')} : l’original n’est plus dans la bibliothèque.`;
+  showMessage('Ménage terminé ✓', text);
+  await refreshInbox();
+  renderGrid();
+}
+
+$('#v-restore').onclick = restoreCurrent;
+$('#v-trash').onclick = trashCurrent;
 $('#v-close').onclick = closeViewer;
 $('#v-prev').onclick = () => move(-1);
 $('#v-next').onclick = () => move(1);
@@ -338,12 +504,15 @@ $('#v-fav').onclick = toggleFavorite;
 $('#v-show').onclick = () => window.api.showInFolder(state.list[state.viewerIndex]?.id);
 
 document.addEventListener('keydown', (e) => {
+  if (!$('#modal').hidden) return; // une fenêtre de confirmation a la main
   if ($('#viewer').hidden) return;
   if (e.key === 'Escape') { closeViewer(); return; }
   if (e.target.tagName === 'INPUT') return;
+  const it = state.list[state.viewerIndex];
   if (e.key === 'ArrowLeft') move(-1);
   else if (e.key === 'ArrowRight') move(1);
-  else if (e.key.toLowerCase() === 'f') toggleFavorite();
+  else if (e.key.toLowerCase() === 'f' && it && !it.trashed) toggleFavorite();
+  else if (e.key === 'Delete' && it && !it.trashed) trashCurrent();
 });
 
 // ---------- Classement ----------
@@ -353,6 +522,11 @@ async function refreshInbox() {
   const info = await window.api.info();
   if (!info || info.error) return;
   inboxCount = info.inbox;
+  if (info.duplicates && info.duplicates.count !== state.dups.count) {
+    state.dups = info.duplicates;
+    $('#count-dups').textContent = state.dups.count ? nf.format(state.dups.count) : '';
+    if (state.view === 'duplicates' && $('#viewer').hidden) renderGrid();
+  }
   const card = $('#inbox-card');
   card.classList.toggle('has-items', inboxCount > 0);
   $('#inbox-title').textContent = inboxCount
@@ -377,6 +551,36 @@ function showModal(title) {
   $('#m-file').textContent = '';
   $('#m-summary').hidden = true;
   $('#m-close').hidden = true;
+  $('#m-close').className = 'btn btn-primary';
+  $('#m-close').onclick = closeModal;
+  $('#m-cancel').hidden = true;
+}
+
+function closeModal() { $('#modal').hidden = true; }
+
+// Demande de confirmation. Renvoie une promesse : true si la personne confirme.
+function confirmDialog(title, text, okLabel, danger = false) {
+  return new Promise((resolve) => {
+    showMessage(title, text);
+    const ok = $('#m-close');
+    const cancel = $('#m-cancel');
+    ok.textContent = okLabel;
+    ok.className = danger ? 'btn btn-danger' : 'btn btn-primary';
+    cancel.hidden = false;
+    const done = (v) => {
+      document.removeEventListener('keydown', onKey, true);
+      closeModal();
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(false); }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(e.target !== cancel); }
+    };
+    ok.onclick = () => done(true);
+    cancel.onclick = () => done(false);
+    document.addEventListener('keydown', onKey, true);
+    ok.focus();
+  });
 }
 
 // Message simple dans la fenêtre centrale, avec un bouton pour la fermer.
@@ -436,7 +640,11 @@ async function afterClassify(summary) {
 
 $('#btn-classify').onclick = async () => afterClassify(await window.api.classify());
 $('#btn-open-inbox').onclick = () => window.api.openFolder('inbox');
-$('#m-close').onclick = () => { $('#modal').hidden = true; };
+window.api.on('duplicates:start', () => showModal('Vérification des doublons…'));
+window.api.on('duplicates:progress', ({ done, total }) => {
+  $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+});
 
 window.api.on('import:copying', () => showModal('Copie des photos…'));
 window.api.on('import:progress', ({ done, file }) => {
@@ -479,8 +687,38 @@ window.addEventListener('drop', async (e) => {
 
 // ---------- Barre d'outils ----------
 document.querySelectorAll('.nav-item').forEach((b) => {
-  b.onclick = () => select({ view: b.dataset.view, year: null, month: null });
+  b.onclick = () => {
+    const v = b.dataset.view;
+    if (v === 'all') select({ view: 'all', favOnly: false, year: null, month: null });
+    else if (v === 'favorites') select({ view: 'all', favOnly: true, year: null, month: null });
+    else select({ view: v, year: null, month: null });
+  };
 });
+
+// Filtres avancés : recherche, période, favoris
+$('#btn-filters').onclick = () => {
+  const row = $('#filter-row');
+  row.hidden = !row.hidden;
+  $('#btn-filters').setAttribute('aria-expanded', String(!row.hidden));
+  if (!row.hidden) $('#f-search').focus();
+};
+let searchTimer;
+$('#f-search').oninput = (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => select({ search: e.target.value }), 200);
+};
+$('#f-from').onchange = (e) => select({ from: e.target.value });
+$('#f-to').onchange = (e) => select({ to: e.target.value });
+$('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: state.view === 'duplicates' ? 'all' : state.view });
+function clearFilters() {
+  $('#f-search').value = '';
+  $('#f-from').value = '';
+  $('#f-to').value = '';
+  document.querySelectorAll('.segmented button').forEach((x) => x.classList.toggle('active', x.dataset.type === 'all'));
+  $('#filter-device').value = '';
+  select({ search: '', from: '', to: '', favOnly: false, type: 'all', device: '' });
+}
+$('#f-clear').onclick = clearFilters;
 document.querySelectorAll('.segmented button').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('.segmented button').forEach((x) => x.classList.toggle('active', x === b));

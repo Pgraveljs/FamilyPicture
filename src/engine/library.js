@@ -11,6 +11,7 @@ const FOLDERS = {
   duplicates: '🔁 Doublons',
   data: '.photos-de-famille',
   other: '🗂️ Autres fichiers', // créé seulement si besoin
+  trash: '🗑️ Corbeille', // créé seulement si besoin
 };
 const CREATED_AT_OPEN = ['inbox', 'review', 'duplicates', 'data'];
 
@@ -119,6 +120,7 @@ class Library {
       name: path.basename(r.path),
       device: deviceLabel(r.make, r.model),
       fav: !!r.favorite,
+      trashed: !!r.trashed,
     }));
   }
 

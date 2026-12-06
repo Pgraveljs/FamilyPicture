@@ -53,6 +53,8 @@ async function syncLibrary(lib, { onStart = () => {}, onProgress = () => {} } = 
       if (known.has(k)) seen.add(k); else unknown.push(f);
     }
   }
+  // La corbeille : on y reconnaît les photos supprimées, sans jamais y ajouter de nouvelles.
+  for await (const f of walk(lib.paths.trash)) seen.add(key(lib.rel(f)));
 
   // 2. Ce que l'index croit avoir mais qui n'est plus là
   const missing = new Map();
@@ -68,11 +70,14 @@ async function syncLibrary(lib, { onStart = () => {}, onProgress = () => {} } = 
     try {
       const rel = lib.rel(file);
       const hash = await hashFile(file);
+      // Copie d'une photo qui est dans la corbeille : c'est celle-ci qu'on garde.
+      if (lib.has(hash) && lib.items[hash].trashed && !missing.has(hash)) lib.remove(hash);
       if (missing.has(hash)) {
-        // Même photo, simplement déplacée ou renommée.
+        // Même photo, simplement déplacée ou renommée (ou ressortie de la corbeille à la main).
         const rec = missing.get(hash);
         missing.delete(hash);
         rec.path = rel;
+        delete rec.trashed;
         if (!rec.date) { const d = dateFromFolder(rel); if (d) { rec.date = toIso(d); rec.dateSource = 'dossier'; } }
         report.deplacees++;
       } else if (lib.has(hash)) {

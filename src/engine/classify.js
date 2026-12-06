@@ -101,6 +101,8 @@ async function classifyInbox(lib, onProgress = () => {}) {
         status = 'ignoré';
       } else {
         const hash = await hashFile(file);
+        // Photo réimportée alors que son ancienne copie est dans la corbeille : on la reprend.
+        if (lib.has(hash) && lib.items[hash].trashed) lib.remove(hash);
         if (lib.has(hash)) {
           const dest = path.join(lib.paths.duplicates, batch, path.relative(lib.paths.inbox, file));
           await safeMove(file, await freeName(path.dirname(dest), path.parse(dest).name, path.extname(dest)), hash);

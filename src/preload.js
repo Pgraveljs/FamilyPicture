@@ -13,11 +13,16 @@ contextBridge.exposeInMainWorld('api', {
   setDate: (id, date) => ipcRenderer.invoke('item:setDate', id, date),
   showInFolder: (id) => ipcRenderer.invoke('item:show', id),
   openExternal: (id) => ipcRenderer.invoke('item:openExternal', id),
+  trash: (id) => ipcRenderer.invoke('item:trash', id),
+  restore: (id) => ipcRenderer.invoke('item:restore', id),
+  emptyTrash: () => ipcRenderer.invoke('trash:empty'),
+  deleteDuplicates: () => ipcRenderer.invoke('duplicates:delete'),
   openFolder: (which) => ipcRenderer.invoke('folder:open', which),
   on: (channel, fn) => {
     const allowed = [
       'classify:start', 'classify:progress', 'import:copying', 'import:progress',
       'sync:start', 'sync:progress', 'sync:end', 'library:changed', 'setup:copying',
+      'duplicates:start', 'duplicates:progress',
     ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },

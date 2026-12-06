@@ -6,6 +6,7 @@ const { Library } = require('./engine/library');
 const { classifyInbox, setDate, exiftool } = require('./engine/classify');
 const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
+const { trashItem, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
 const { createHandler } = require('./media-server');
 
 // Une seule fenêtre de l'app à la fois : deux copies écriraient l'index en même temps.
@@ -106,8 +107,20 @@ function safeHandle(channel, fn) {
 }
 
 function registerIpc() {
-  safeHandle('library:info', async () => ({ root: lib.root, inbox: await lib.countInbox() }));
-  safeHandle('library:list', async () => {
+  safeHandle('library:info', async () => ({
+    root: lib.root,
+    inbox: await lib.countInbox(),
+    duplicates: await folderStats(lib.paths.duplicates),
+  }));
+
+  // Corbeille de l'app et doublons
+  safeHandle('item:trash', (_e, id) => exclusive(async () => ({ ids: await trashItem(lib, id) })));
+  safeHandle('item:restore', (_e, id) => exclusive(async () => ({ ids: await restoreItem(lib, id) })));
+  safeHandle('trash:empty', () => exclusive(() => emptyTrash(lib)));
+  safeHandle('duplicates:delete', () => exclusive(() => {
+    send('duplicates:start');
+    return deleteDuplicates(lib, throttle((p) => send('duplicates:progress', p)));
+  }));  safeHandle('library:list', async () => {
     const notice = await ready;
     return { items: lib.list(), notice };
   });

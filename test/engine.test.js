@@ -9,6 +9,7 @@ const { Library } = require('../src/engine/library');
 const { classifyInbox, setDate, exiftool } = require('../src/engine/classify');
 const { syncLibrary } = require('../src/engine/sync');
 const { importPaths } = require('../src/engine/import');
+const { trashItem, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
 const { fromFileName } = require('../src/engine/dates');
 
 // Petite image JPEG valide (1×1) ; chaque date EXIF écrite la rend unique.
@@ -192,6 +193,63 @@ test('premier lancement : rien n’est créé avant ouverture', async () => {
   assert.deepEqual(fs.readdirSync(fresh), []);
   await new Library(fresh).open();
   assert.equal(await Library.exists(fresh), true);
+});
+
+// ---------- Corbeille et doublons ----------
+test('corbeille : supprimer puis remettre en place (avec la vidéo Live Photo)', { skip: !hasVideo && 'pas de vidéo d’exemple' }, async () => {
+  await photo(inbox('IMG_0001.JPG'), { DateTimeOriginal: '2023:06:10 14:00:00' });
+  await video(inbox('IMG_0001.MOV'), '2023:06:10 14:00:01-04:00');
+  await classifyInbox(lib);
+  const [photoId] = Object.entries(lib.items).find(([, r]) => r.type === 'photo');
+  const before = Object.values(lib.items).map((r) => r.path).sort();
+  const ids = await trashItem(lib, photoId);
+  assert.equal(ids.length, 2, 'la vidéo jumelle part avec la photo');
+  assert.equal(filesIn(path.join(lib.root, '2023')).length, 0);
+  assert.equal(filesIn(lib.paths.trash).length, 2);
+  // La synchronisation ne doit pas prendre les photos de la corbeille pour des photos disparues
+  assert.deepEqual(await syncLibrary(lib), { ajoutees: 0, retirees: 0, deplacees: 0, doublons: 0 });
+  assert.equal((await restoreItem(lib, photoId)).length, 2);
+  assert.deepEqual(Object.values(lib.items).map((r) => r.path).sort(), before);
+  assert.ok(Object.values(lib.items).every((r) => !r.trashed));
+});
+
+test('corbeille vidée : fichiers supprimés et sortis de l’index', async () => {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
+  await photo(inbox('b.jpg'), { DateTimeOriginal: '2021:01:01 10:00:00' });
+  await classifyInbox(lib);
+  const [a] = Object.keys(lib.items);
+  await trashItem(lib, a);
+  const r = await emptyTrash(lib);
+  assert.equal(r.count, 1);
+  assert.equal(filesIn(lib.paths.trash).length, 0);
+  assert.equal(Object.keys(lib.items).length, 1);
+});
+
+test('photo réimportée alors qu’elle est dans la corbeille : rangée de nouveau', async () => {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
+  await classifyInbox(lib);
+  const [id] = Object.keys(lib.items);
+  const bytes = fs.readFileSync(lib.abs(lib.items[id].path));
+  await trashItem(lib, id);
+  fs.writeFileSync(inbox('a.jpg'), bytes);
+  const s = await classifyInbox(lib);
+  assert.equal(s.classes, 1);
+  assert.equal(s.doublons, 0);
+  assert.ok(!lib.items[id].trashed);
+});
+
+test('suppression des doublons : seulement les copies dont l’original est encore là', async () => {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
+  await photo(inbox('b.jpg'), { DateTimeOriginal: '2021:01:01 10:00:00' });
+  await classifyInbox(lib);
+  const [a, b] = Object.keys(lib.items);
+  fs.copyFileSync(lib.abs(lib.items[a].path), inbox('a2.jpg'));
+  fs.copyFileSync(lib.abs(lib.items[b].path), inbox('b2.jpg'));
+  assert.equal((await classifyInbox(lib)).doublons, 2);
+  await trashItem(lib, b); // l'original de b2 n'est plus dans la bibliothèque
+  const r = await deleteDuplicates(lib);
+  assert.deepEqual([r.deleted, r.kept], [1, 1]);
+  assert.deepEqual(filesIn(lib.paths.duplicates).map((f) => path.basename(f)), ['b2.jpg']);
 });
 
 // ---------- Glisser-déposer ----------
