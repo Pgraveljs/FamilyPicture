@@ -6,9 +6,35 @@
   "main": "src/main.js",
   "private": true,
   "scripts": {
-    "classer": "node scripts/classer.js"
+    "start": "electron .",
+    "classer": "node scripts/classer.js",
+    "build": "electron-builder --win portable"
   },
   "dependencies": {
     "exiftool-vendored": "^29.0.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ca.famille.photos",
+    "productName": "Photos de famille",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/exiftool-vendored.exe/**"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Photos de famille.exe"
+    },
+    "directories": {
+      "output": "dist"
+    }
   }
 }

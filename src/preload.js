@@ -1,0 +1,17 @@
+// Pont sécurisé entre l'interface et le processus principal.
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  info: () => ipcRenderer.invoke('library:info'),
+  list: () => ipcRenderer.invoke('library:list'),
+  classify: () => ipcRenderer.invoke('classify:run'),
+  importDropped: (files) => ipcRenderer.invoke('import:drop', files.map((f) => webUtils.getPathForFile(f))),
+  setFavorite: (id, fav) => ipcRenderer.invoke('item:favorite', id, fav),
+  setDate: (id, date) => ipcRenderer.invoke('item:setDate', id, date),
+  showInFolder: (id) => ipcRenderer.invoke('item:show', id),
+  openFolder: (which) => ipcRenderer.invoke('folder:open', which),
+  on: (channel, fn) => {
+    const allowed = ['classify:start', 'classify:progress', 'import:copying'];
+    if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
+  },
+});

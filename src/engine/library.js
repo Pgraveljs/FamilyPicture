@@ -72,6 +72,38 @@ class Library {
   }
 
   rel(p) { return path.relative(this.root, p); }
+
+  abs(rel) { return path.join(this.root, rel); }
+
+  // Liste compacte envoyée à l'interface.
+  list() {
+    return Object.entries(this.items).map(([id, r]) => ({
+      id,
+      type: r.type,
+      date: r.date,
+      name: path.basename(r.path),
+      device: deviceLabel(r.make, r.model),
+      fav: !!r.favorite,
+    }));
+  }
+
+  // Nombre de photos/vidéos qui attendent dans « À classer ».
+  async countInbox() {
+    const { mediaType } = require('./media');
+    let n = 0;
+    for await (const f of walk(this.paths.inbox)) if (mediaType(f)) n++;
+    return n;
+  }
+}
+
+// « Apple iPhone 13 » plutôt que « Apple » + « iPhone 13 »; évite « Samsung SM-G991B SM-G991B ».
+function deviceLabel(make, model) {
+  make = (make || '').trim();
+  model = (model || '').trim();
+  if (!model) return make || null;
+  if (!make || model.toLowerCase().startsWith(make.split(' ')[0].toLowerCase())) return model;
+  const m = make.replace(/\b(CORPORATION|CORP\.?|COMPANY|CO\.,? ?LTD\.?|ELECTRONICS)\b/gi, '').trim();
+  return `${m.charAt(0).toUpperCase()}${m.slice(1).toLowerCase()} ${model}`;
 }
 
 module.exports = { Library, FOLDERS, hashFile, walk };

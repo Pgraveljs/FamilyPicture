@@ -134,5 +134,30 @@ async function classifyInbox(lib, onProgress = () => {}) {
   return summary;
 }
 
+/**
+ * Donne une date à la main à une photo (par ex. depuis « À vérifier ») et la range au bon mois.
+ * date = { year, month, day, hour?, minute? }
+ */
+async function setDate(lib, hash, date) {
+  const rec = lib.items[hash];
+  if (!rec) throw new Error('Photo introuvable');
+  const d = {
+    year: date.year, month: date.month, day: date.day,
+    hour: date.hour ?? 12, minute: date.minute ?? 0, second: 0,
+    hasTime: date.hour != null,
+  };
+  const src = lib.abs(rec.path);
+  const ext = path.extname(src).toLowerCase();
+  const stem = path.parse(src).name.replace(/^\d{4}-\d{2}-\d{2}_/, '');
+  const dest = await freeName(path.join(lib.root, monthFolder(d)), baseName(d, stem), ext);
+  await safeMove(src, dest, hash);
+  const from = rec.path;
+  rec.path = lib.rel(dest);
+  rec.date = toIso(d);
+  rec.dateSource = 'manuel';
+  await lib.save();
+  await lib.log({ action: 'date choisie', from, to: rec.path });
+  return rec;
+}
 
-module.exports = { classifyInbox, exiftool };
+module.exports = { classifyInbox, setDate, exiftool };
