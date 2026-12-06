@@ -391,14 +391,14 @@ select {
   box-shadow: 0 0 0 4px #d4c5ee, var(--shadow-md);
 }
 [data-theme="tricot"] .brand h1 { font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 36; color: #5b3f6a; }
-/* Le logo devient une pelote */
+/* Le logo : un petit écusson rose cousu, avec la feuille */
 [data-theme="tricot"] .brand-mark {
-  border-radius: 50%;
-  background: repeating-linear-gradient(-35deg, #f4a9bd 0 3px, #f8c3d1 3px 6px);
-  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .06);
+  position: relative; border-radius: 12px; background: #f7b9c9; color: #7a3f58;
+  border: 2px solid #eaa2b5; box-shadow: 0 2px 0 #dc93a8; transform: rotate(-4deg);
 }
-[data-theme="tricot"] .brand-mark svg { display: none; }
-[data-theme="tricot"] .brand-mark { width: 34px; height: 34px; }
+[data-theme="tricot"] .brand-mark::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 8px; border: 1.5px dashed #b0647f; opacity: .7;
+}
 
 /* Encadré « À classer » : une pièce menthe cousue */
 [data-theme="tricot"] .inbox-card {
@@ -466,11 +466,13 @@ select {
 [data-theme="tricot"] .months { gap: 6px; padding-left: 10px; margin-top: 4px; border-left: 2px dashed rgba(255, 255, 255, .9); }
 [data-theme="tricot"] .month-btn { --patch: #fdeef2; padding: 8px 14px; }
 [data-theme="tricot"] .theme-switch:hover { background: rgba(255, 255, 255, .4); }
-[data-theme="tricot"] .switch-track { background: #cbb8e6; }
-[data-theme="tricot"] .theme-switch input:checked + .switch-track {
-  background: repeating-linear-gradient(90deg, #f7b9c9 0 8px, #bfe0f4 8px 16px, #fbe0a0 16px 24px, #c8ebd8 24px 32px);
+/* Interrupteur : un petit ruban cousu */
+[data-theme="tricot"] .switch-track { background: #d6c8ee; border: 2px solid #c4b2e4; width: 46px; height: 26px; }
+[data-theme="tricot"] .theme-switch input:checked + .switch-track { background: #f7b9c9; border-color: #eaa2b5; }
+[data-theme="tricot"] .switch-track::before {
+  content: ""; position: absolute; inset: 3px; border-radius: 999px; border: 1.5px dashed rgba(122, 63, 88, .45);
 }
-[data-theme="tricot"] .switch-knob { background: repeating-linear-gradient(-35deg, #d97c98 0 2px, #f4a9bd 2px 4px); }
+[data-theme="tricot"] .switch-knob { top: 2px; left: 2px; box-shadow: 0 1px 3px rgba(91, 63, 106, .3); }
 [data-theme="tricot"] .sidebar:hover { scrollbar-color: #c3aee3 transparent; }
 
 /* Contenu */
@@ -510,9 +512,5 @@ select {
 [data-theme="tricot"] .drop { background: rgba(253, 240, 244, .9); }
 @keyframes yarn { to { background-position: 85px 0; } }
 .theme-label { display: flex; align-items: center; gap: 9px; }
-.yarn {
-  width: 14px; height: 14px; border-radius: 50%; flex: none;
-  background: repeating-linear-gradient(-35deg, #c9a3b4 0 2px, #e3cdd6 2px 4px);
-}
-[data-theme="tricot"] .yarn { background: repeating-linear-gradient(-35deg, #f4a3b8 0 2px, #fbd3de 2px 4px); }
+.theme-label svg { flex: none; color: var(--sage); }
 [data-theme="tricot"] .month-btn.active { --patch: #f7b9c9; }
