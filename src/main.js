@@ -330,6 +330,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', async () => {
+  try { lib?.close(); } catch { /* déjà fermée */ }
   await exiftool.end().catch(() => {});
   app.quit();
 });

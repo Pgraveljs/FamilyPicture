@@ -1,6 +1,6 @@
 // Tests du moteur : npm test
 // Chaque test travaille dans un dossier temporaire neuf ; aucune vraie photo n'est touchée.
-const { test, after, beforeEach } = require('node:test');
+const { test, after, afterEach, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
@@ -27,6 +27,7 @@ beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'photos-test-'));
   lib = await new Library(path.join(tmp, 'bibliotheque')).open();
 });
+afterEach(() => lib.close());
 after(() => exiftool.end());
 
 async function photo(file, tags = {}) {
@@ -158,7 +159,37 @@ test('sauvegardes simultanées de l’index : aucune erreur', async () => {
   await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
   await classifyInbox(lib);
   await Promise.all(Array.from({ length: 50 }, () => lib.save()));
-  JSON.parse(fs.readFileSync(lib.indexFile, 'utf8'));
+  lib.close();
+  const reopened = await new Library(lib.root).open();
+  assert.equal(Object.keys(reopened.items).length, 1);
+  reopened.close();
+});
+
+test('modifier une fiche l’enregistre automatiquement (sans save)', async () => {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
+  await classifyInbox(lib);
+  const [id] = Object.keys(lib.items);
+  lib.items[id].favorite = true;
+  await new Promise((r) => setImmediate(r));
+  lib.db.close(); // fermeture brutale : seul ce qui a déjà été écrit compte
+  lib.db = null;
+  const reopened = await new Library(lib.root).open();
+  assert.equal(reopened.items[id].favorite, true);
+  reopened.close();
+});
+
+test('ancien index.json : converti, favoris conservés', async () => {
+  lib.close();
+  const legacy = { version: 1, items: { abc: { path: '2020/x.jpg', type: 'photo', date: '2020-01-01T10:00:00', favorite: true } } };
+  for (const f of fs.readdirSync(lib.paths.data)) if (f.endsWith('.db') || f.includes('.db-')) fs.rmSync(path.join(lib.paths.data, f));
+  fs.writeFileSync(lib.legacyIndex, JSON.stringify(legacy));
+  const reopened = await new Library(lib.root).open();
+  assert.equal(reopened.items.abc.favorite, true);
+  assert.ok(!fs.existsSync(lib.legacyIndex));
+  reopened.close();
+  const again = await new Library(lib.root).open();
+  assert.equal(again.items.abc.favorite, true, 'gardé dans la base');
+  again.close();
 });
 
 test('index abîmé : réparé depuis la copie de secours, favoris conservés', async () => {
@@ -166,24 +197,27 @@ test('index abîmé : réparé depuis la copie de secours, favoris conservés', 
   await classifyInbox(lib);
   const [id] = Object.keys(lib.items);
   lib.items[id].favorite = true;
-  await lib.save();
-  await new Library(lib.root).open(); // fait la copie de secours
-  fs.writeFileSync(lib.indexFile, '{"version":1,"items":{');
+  lib.close();
+  (await new Library(lib.root).open()).close(); // fait la copie de secours
+  fs.writeFileSync(lib.dbFile, 'pas une base de données '.repeat(500));
   const reopened = await new Library(lib.root).open();
   assert.equal(reopened.recovered, 'backup');
   assert.equal(reopened.items[id].favorite, true);
+  reopened.close();
 });
 
 test('index et copie abîmés : reconstruit depuis les dossiers', async () => {
   await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
   await photo(inbox('b.jpg'), { DateTimeOriginal: '2021:01:01 10:00:00' });
   await classifyInbox(lib);
-  fs.writeFileSync(lib.indexFile, 'xx');
+  lib.close();
+  fs.writeFileSync(lib.dbFile, 'xx');
   fs.writeFileSync(lib.backupFile, 'xx');
   const reopened = await new Library(lib.root).open();
   assert.equal(reopened.recovered, 'rebuild');
   assert.equal((await syncLibrary(reopened)).ajoutees, 2);
   assert.ok(fs.readdirSync(lib.paths.data).some((f) => f.includes('abime')), 'index abîmé gardé de côté');
+  reopened.close();
 });
 
 test('premier lancement : rien n’est créé avant ouverture', async () => {
@@ -191,7 +225,7 @@ test('premier lancement : rien n’est créé avant ouverture', async () => {
   fs.mkdirSync(fresh);
   assert.equal(await Library.exists(fresh), false);
   assert.deepEqual(fs.readdirSync(fresh), []);
-  await new Library(fresh).open();
+  (await new Library(fresh).open()).close();
   assert.equal(await Library.exists(fresh), true);
 });
 
