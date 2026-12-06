@@ -531,6 +531,12 @@ function showWelcome(status) {
   };
 }
 
+window.api.on('setup:copying', () => {
+  $('#w-path').textContent = 'Copie de l’application dans ce dossier…';
+  $('#w-confirm').disabled = true;
+  $('#w-choose').disabled = true;
+});
+
 // ---------- Démarrage ----------
 (async () => {
   const status = await window.api.setupStatus();

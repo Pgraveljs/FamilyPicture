@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   on: (channel, fn) => {
     const allowed = [
       'classify:start', 'classify:progress', 'import:copying', 'import:progress',
-      'sync:start', 'sync:progress', 'sync:end', 'library:changed',
+      'sync:start', 'sync:progress', 'sync:end', 'library:changed', 'setup:copying',
     ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },

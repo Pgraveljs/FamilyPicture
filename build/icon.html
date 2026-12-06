@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 512px; height: 512px; background: transparent; overflow: hidden; }
+  .tile {
+    position: absolute; inset: 24px; border-radius: 112px;
+    background: linear-gradient(150deg, #8fab98 0%, #6b8a76 55%, #557060 100%);
+    box-shadow: inset 0 -10px 30px rgba(0, 0, 0, .12), inset 0 8px 24px rgba(255, 255, 255, .18);
+    display: grid; place-items: center;
+  }
+  svg { width: 300px; height: 300px; color: #f6f4ef; filter: drop-shadow(0 6px 10px rgba(30, 40, 34, .25)); }
+</style>
+</head>
+<body>
+  <div class="tile">
+    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M20 4c-7.5 0-13 3.6-14.6 9.7-.5 1.8-.6 3.5-.4 5.1l-1.7 1.7 1.4 1.4 1.7-1.7c1.6.2 3.3.1 5.1-.4C17.6 18.2 20 12.6 20 4Zm-8.8 13.6c-1.2.3-2.3.4-3.4.3l6.4-6.4-1.4-1.4-6.4 6.4c-.1-1.1 0-2.2.3-3.4C8.1 8.8 12 6.4 17.9 6.1c-.4 5.8-2.6 10.2-6.7 11.5Z"/></svg>
+  </div>
+</body>
+</html>

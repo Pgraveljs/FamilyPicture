@@ -23,10 +23,16 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'fp', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
-// La bibliothèque est le dossier où se trouve l'app (.exe portable).
+// L'app est installée dans un dossier « Application » ; la bibliothèque est le dossier qui le contient :
+//   D:\Photos de famille\Application\Photos de famille.exe  →  bibliothèque D:\Photos de famille
+const APP_DIR_NAME = 'Application';
+const installedExe = () => (app.isPackaged ? process.execPath : null);
+
 function libraryRoot() {
-  if (process.env.PORTABLE_EXECUTABLE_DIR) return process.env.PORTABLE_EXECUTABLE_DIR;
-  if (app.isPackaged) return path.dirname(process.execPath);
+  if (app.isPackaged) {
+    const appDir = path.dirname(process.execPath);
+    return path.basename(appDir).toLowerCase() === APP_DIR_NAME.toLowerCase() ? path.dirname(appDir) : appDir;
+  }
   return process.env.FP_LIBRARY || path.join(__dirname, '..', 'test-library');
 }
 
@@ -137,6 +143,8 @@ async function createWindow() {
     minHeight: 600,
     backgroundColor: '#f3f1ec',
     title: 'Photos de famille',
+    // Une fois construite, l'app porte son icône dans l'exe ; en développement on la donne ici.
+    icon: app.isPackaged ? undefined : path.join(__dirname, '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -188,13 +196,30 @@ function locationWarning(root) {
   return null;
 }
 
-const portableExe = () => process.env.PORTABLE_EXECUTABLE_FILE || null;
+// ---------- Raccourcis ----------
+const SHORTCUT_NAME = 'Photos de famille.lnk';
+const LAUNCHER_FILES = ['Ouvrir Photos de famille.cmd', 'LISEZ-MOI - Photos de famille.txt']; // fournis dans le .zip, inutiles ensuite
+
+function writeShortcut(file, target) {
+  if (process.platform !== 'win32' || !target) return false;
+  // 'create' crée le raccourci, ou le remplace s'il existe déjà.
+  return shell.writeShortcutLink(file, 'create', {
+    target, cwd: path.dirname(target), description: 'Mes photos et vidéos de famille', icon: target, iconIndex: 0,
+  });
+}
 
 function createDesktopShortcut(target) {
-  if (process.platform !== 'win32' || !target) return;
-  shell.writeShortcutLink(path.join(app.getPath('desktop'), 'Photos de famille.lnk'), 'replace', {
-    target, description: 'Mes photos et vidéos de famille', icon: target, iconIndex: 0,
-  });
+  return writeShortcut(path.join(app.getPath('desktop'), SHORTCUT_NAME), target);
+}
+
+// Dans le dossier des photos : un raccourci bien visible vers l'app (au lieu du lanceur .cmd).
+async function ensureLibraryShortcut() {
+  const exe = installedExe();
+  if (!lib || !exe) return;
+  const link = path.join(lib.root, SHORTCUT_NAME);
+  try { await fsp.access(link); } catch { writeShortcut(link, exe); }
+  try { await fsp.access(link); } catch { return; } // raccourci impossible : on garde le lanceur
+  for (const f of LAUNCHER_FILES) await fsp.unlink(path.join(lib.root, f)).catch(() => {});
 }
 
 function registerSetupIpc() {
@@ -202,7 +227,7 @@ function registerSetupIpc() {
     isNew: !lib,
     root: lib ? lib.root : pendingRoot,
     warning: lib ? null : locationWarning(pendingRoot),
-    canShortcut: !!portableExe(),
+    canShortcut: !!installedExe(),
   }));
 
   safeHandle('setup:confirm', async (_e, { shortcut } = {}) => {
@@ -211,12 +236,13 @@ function registerSetupIpc() {
     } catch (e) {
       throw new Error(`Impossible de créer la bibliothèque ici (${e.code || e.message}). Choisissez un autre dossier.`);
     }
-    if (shortcut) createDesktopShortcut(portableExe());
+    if (shortcut) createDesktopShortcut(installedExe());
+    await ensureLibraryShortcut();
     return { ok: true };
   });
 
-  // Autre dossier : l'app s'y copie elle-même (la bibliothèque est toujours à côté de l'app),
-  // crée le raccourci sur le Bureau, puis redémarre depuis ce dossier.
+  // Autre dossier : l'app copie son dossier « Application » dans le dossier choisi
+  // (la bibliothèque est toujours autour de l'app), crée le raccourci, puis redémarre depuis là.
   safeHandle('setup:choose', async (_e, { shortcut } = {}) => {
     const res = await dialog.showOpenDialog(win, {
       title: 'Où ranger vos photos ?',
@@ -224,17 +250,22 @@ function registerSetupIpc() {
       properties: ['openDirectory', 'createDirectory'],
     });
     if (res.canceled || !res.filePaths[0]) return { canceled: true };
-    const dir = res.filePaths[0];
-    const exe = portableExe();
-    if (!exe) {
-      // Développement : pas d'exe à déplacer, on utilise directement le dossier.
-      pendingRoot = dir;
+    const dir = path.resolve(res.filePaths[0]);
+    const exe = installedExe();
+    const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+    if (!exe || same(dir, pendingRoot)) {
+      // Développement (pas d'app installée), ou même dossier : on utilise directement ce dossier.
+      if (!exe) pendingRoot = dir;
       return { root: dir, warning: locationWarning(dir) };
     }
-    const target = path.join(dir, path.basename(exe));
-    if (path.resolve(target).toLowerCase() !== path.resolve(exe).toLowerCase()) {
-      await fsp.copyFile(exe, target);
+    const appDir = path.dirname(exe);
+    if ((dir.toLowerCase() + path.sep).startsWith(appDir.toLowerCase() + path.sep)) {
+      throw new Error('Choisissez un dossier en dehors du dossier « Application ».');
     }
+    send('setup:copying');
+    const targetDir = path.join(dir, APP_DIR_NAME);
+    await fsp.cp(appDir, targetDir, { recursive: true, force: true });
+    const target = path.join(targetDir, path.basename(exe));
     if (shortcut) createDesktopShortcut(target);
     app.releaseSingleInstanceLock();
     require('child_process').spawn(target, [], { detached: true, stdio: 'ignore' }).unref();
@@ -269,6 +300,7 @@ app.whenReady().then(async () => {
     // Bibliothèque déjà là : on l'ouvre directement.
     try {
       await startLibrary(root);
+      ensureLibraryShortcut().catch(() => {});
     } catch (e) {
       dialog.showErrorBox('Photos de famille',
         `Impossible d'ouvrir la bibliothèque dans :\n${root}\n\n${e.message}\n\n` +

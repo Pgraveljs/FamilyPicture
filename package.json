@@ -8,9 +8,10 @@
   "scripts": {
     "start": "electron .",
     "classer": "node scripts/classer.js",
-    "build": "electron-builder --win portable",
-    "make-splash": "electron scripts/make-splash.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "build": "electron-builder --win dir",
+    "test": "node --test \"test/**/*.test.js\"",
+    "make-icon": "electron scripts/make-icon.js",
+    "dist": "node scripts/package.js"
   },
   "dependencies": {
     "exiftool-vendored": "^29.0.0"
@@ -30,11 +31,8 @@
       "node_modules/exiftool-vendored.exe/**"
     ],
     "win": {
-      "target": "portable"
-    },
-    "portable": {
-      "artifactName": "Photos de famille.exe",
-      "splashImage": "build/splash.bmp"
+      "target": "dir",
+      "icon": "build/icon.png"
     },
     "directories": {
       "output": "dist"
