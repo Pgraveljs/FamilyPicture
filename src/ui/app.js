@@ -839,6 +839,21 @@ applyZoom(zoom.value);
 zoom.oninput = () => applyZoom(zoom.value);
 zoom.onchange = () => { try { localStorage.setItem('zoom', zoom.value); } catch { /* rien */ } renderGrid({ keepScroll: true }); };
 
+// Apparence : « sobre » (sauge) ou « tricot » (pastel, laine). Retenue d'une fois à l'autre.
+const themeToggle = $('#theme-toggle');
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeToggle.checked = t === 'tricot';
+}
+try { applyTheme(localStorage.getItem('theme') || 'sobre'); } catch { applyTheme('sobre'); }
+themeToggle.onchange = () => {
+  const t = themeToggle.checked ? 'tricot' : 'sobre';
+  document.documentElement.classList.add('theme-anim');
+  applyTheme(t);
+  setTimeout(() => document.documentElement.classList.remove('theme-anim'), 600);
+  try { localStorage.setItem('theme', t); } catch { /* rien */ }
+};
+
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);

@@ -151,7 +151,7 @@ select {
   position: sticky; top: 0; z-index: 2; margin: 0; padding: 16px 0 12px;
   font-family: var(--serif); font-weight: 500; font-size: 22px; letter-spacing: -.01em;
   font-variation-settings: "SOFT" 100;
-  background: linear-gradient(var(--bg) 75%, rgba(243, 241, 236, 0));
+  background: linear-gradient(var(--bg) 75%, transparent);
 }
 .month-section h3 span { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 10px; letter-spacing: 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); gap: 10px; }
@@ -327,3 +327,167 @@ select {
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- Interrupteur d'apparence ---------- */
+.theme-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+  margin: -6px 0 -4px; padding: 8px 14px; border-radius: 999px; font-size: 14px; color: var(--side-muted);
+}
+.theme-switch:hover { background: var(--side-hover); }
+.theme-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch-track {
+  position: relative; flex: none; width: 44px; height: 24px; border-radius: 999px;
+  background: #c9d3ca; transition: background .25s;
+}
+.switch-knob {
+  position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1);
+}
+.theme-switch input:checked + .switch-track { background: var(--sage); }
+.theme-switch input:checked + .switch-track .switch-knob { transform: translateX(20px); }
+.theme-switch input:focus-visible + .switch-track { outline: 2px solid var(--sage); outline-offset: 2px; }
+.theme-anim, .theme-anim * { transition: background-color .5s, color .5s, border-color .5s !important; }
+
+/* =====================================================================
+   Thème « Tricot » : pastel joyeux, menus en laine tricotée, coutures.
+   ===================================================================== */
+[data-theme="tricot"] {
+  --bg: #fdf7f2;            /* crème */
+  --panel: #fffdfb;
+  --line: #f0e2dc;
+  --text: #4a3c4e;          /* prune douce */
+  --muted: #8d7f90;
+  --sage: #d97c98;          /* rose framboise (couleur principale) */
+  --sage-deep: #b85d7a;
+  --sage-soft: #fbe2ea;
+  --sage-mist: #fdf0f4;
+  --sand: #fff1d6;
+  --rose: #e0708a;
+  --amber: #c98a2e;
+  --side-bg: #e3d8f5;       /* lavande */
+  --side-line: #cdbde9;
+  --side-hover: rgba(255, 255, 255, .45);
+  --side-text: #3f3247;
+  --side-muted: #6c5d78;
+  --radius: 22px;
+  --radius-sm: 16px;
+  --shadow-sm: 0 2px 0 rgba(74, 60, 78, .06), 0 4px 14px rgba(74, 60, 78, .06);
+  --shadow-md: 0 10px 30px rgba(74, 60, 78, .14);
+  /* Mailles de tricot (petits V) posées sur la couleur de fond */
+  --knit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16'%3E%3Cellipse cx='4.3' cy='8' rx='2.5' ry='6.3' transform='rotate(-27 4.3 8)' fill='%23fff' fill-opacity='.42'/%3E%3Cellipse cx='9.7' cy='8' rx='2.5' ry='6.3' transform='rotate(27 9.7 8)' fill='%23fff' fill-opacity='.42'/%3E%3Cpath d='M7 14.6v1.4' stroke='%23000' stroke-opacity='.05'/%3E%3C/svg%3E");
+}
+[data-theme="tricot"] body {
+  background:
+    radial-gradient(700px 420px at 100% 0%, #fde0e8, transparent 60%),
+    radial-gradient(650px 420px at 45% 110%, #d7f0e3, transparent 60%),
+    radial-gradient(600px 400px at 70% 45%, #fff0cf, transparent 65%),
+    var(--bg);
+}
+
+/* Le menu : un grand carré de tricot lavande, cousu tout autour */
+[data-theme="tricot"] .sidebar {
+  background: var(--knit), var(--side-bg);
+  border: 0; border-radius: 30px;
+  outline: 2px dashed rgba(255, 255, 255, .85); outline-offset: -9px;
+  box-shadow: 0 0 0 4px #d4c5ee, var(--shadow-md);
+}
+[data-theme="tricot"] .brand h1 { font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 36; color: #5b3f6a; }
+/* Le logo devient une pelote */
+[data-theme="tricot"] .brand-mark {
+  border-radius: 50%;
+  background: repeating-linear-gradient(-35deg, #f4a9bd 0 3px, #f8c3d1 3px 6px);
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .06);
+}
+[data-theme="tricot"] .brand-mark svg { display: none; }
+[data-theme="tricot"] .brand-mark { width: 34px; height: 34px; }
+
+/* Encadré « À classer » : une pièce menthe cousue */
+[data-theme="tricot"] .inbox-card {
+  background: var(--knit), #cdeedd; border: 0;
+  outline: 2px dashed rgba(255, 255, 255, .9); outline-offset: -7px;
+  box-shadow: 0 3px 0 #b3dcc7;
+}
+[data-theme="tricot"] .inbox-card.has-items { background: var(--knit), #fde4a8; box-shadow: 0 3px 0 #ecc97a; }
+[data-theme="tricot"] .inbox-text span { color: #4f6a5c; }
+[data-theme="tricot"] .inbox-card.has-items .inbox-text span { color: #7a5b22; }
+
+/* Éléments du menu : la sélection est une pièce de laine colorée, avec couture */
+[data-theme="tricot"] .nav-item, [data-theme="tricot"] .year-btn, [data-theme="tricot"] .month-btn { border-radius: 999px; }
+[data-theme="tricot"] .nav-item.active, [data-theme="tricot"] .year-btn.active, [data-theme="tricot"] .month-btn.active {
+  --patch: #f7b9c9;
+  background: var(--knit), var(--patch); color: #3f2a3c; font-weight: 700;
+  outline: 2px dashed rgba(255, 255, 255, .95); outline-offset: -5px;
+  box-shadow: 0 3px 0 rgba(74, 60, 78, .12);
+}
+[data-theme="tricot"] .nav-item.active em, [data-theme="tricot"] .year-btn.active em,
+[data-theme="tricot"] .month-btn.active em { color: #5d4458; }
+[data-theme="tricot"] #nav-review.attention.active span { color: #3f2a3c; }
+[data-theme="tricot"] .views .nav-item[data-view="favorites"].active { --patch: #f9c0b4; }
+[data-theme="tricot"] .views .nav-item[data-view="review"].active { --patch: #fbe0a0; }
+[data-theme="tricot"] .views .nav-item[data-view="duplicates"].active { --patch: #bfe0f4; }
+[data-theme="tricot"] .views .nav-item[data-view="trash"].active { --patch: #c8ebd8; }
+[data-theme="tricot"] .sidebar-title { color: #8a5aa0; }
+
+/* Chaque année a sa pelote de couleur */
+[data-theme="tricot"] .year-btn > :first-child::before {
+  content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 10px; vertical-align: -1px;
+  border-radius: 50%; background: repeating-linear-gradient(-35deg, var(--yarn) 0 2px, color-mix(in srgb, var(--yarn), #fff 45%) 2px 4px);
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .08);
+}
+[data-theme="tricot"] .year-btn { --yarn: #f4a3b8; }
+[data-theme="tricot"] .years > .year-btn:nth-of-type(6n+2) { --yarn: #9fd4e8; --patch: #bfe0f4; }
+[data-theme="tricot"] .years > .year-btn:nth-of-type(6n+3) { --yarn: #f6cf6f; --patch: #fbe0a0; }
+[data-theme="tricot"] .years > .year-btn:nth-of-type(6n+4) { --yarn: #93d3b2; --patch: #c8ebd8; }
+[data-theme="tricot"] .years > .year-btn:nth-of-type(6n+5) { --yarn: #c3a8ec; --patch: #e8d9fb; }
+[data-theme="tricot"] .years > .year-btn:nth-of-type(6n+6) { --yarn: #f7ad8a; --patch: #fcd3bd; }
+[data-theme="tricot"] .months { border-left: 2px dashed rgba(255, 255, 255, .9); }
+[data-theme="tricot"] .theme-switch:hover { background: rgba(255, 255, 255, .4); }
+[data-theme="tricot"] .switch-track { background: #cbb8e6; }
+[data-theme="tricot"] .theme-switch input:checked + .switch-track {
+  background: repeating-linear-gradient(90deg, #f7b9c9 0 8px, #bfe0f4 8px 16px, #fbe0a0 16px 24px, #c8ebd8 24px 32px);
+}
+[data-theme="tricot"] .switch-knob { background: repeating-linear-gradient(-35deg, #d97c98 0 2px, #f4a9bd 2px 4px); }
+[data-theme="tricot"] .sidebar:hover { scrollbar-color: #c3aee3 transparent; }
+
+/* Contenu */
+[data-theme="tricot"] .toolbar-title h2,
+[data-theme="tricot"] .month-section h3 { font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1; color: #5b3f6a; }
+[data-theme="tricot"] .month-section h3::after {
+  content: ""; display: block; height: 3px; width: 70px; margin-top: 8px; border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #f4a3b8 0 10px, #9fd4e8 10px 20px, #f6cf6f 20px 30px, #93d3b2 30px 40px, #c3a8ec 40px 50px);
+}
+[data-theme="tricot"] .segmented, [data-theme="tricot"] select,
+[data-theme="tricot"] .filter-toggle, [data-theme="tricot"] .filter-row { border: 2px dashed #efd3dc; box-shadow: none; }
+[data-theme="tricot"] .segmented button.active { background: var(--knit), #f7b9c9; color: #3f2a3c; }
+[data-theme="tricot"] .tile { border-radius: 22px; background: linear-gradient(135deg, #fde3ea, #e3f3ea); border: 4px solid #fff; box-shadow: 0 3px 0 rgba(74, 60, 78, .06), 0 6px 16px rgba(74, 60, 78, .08); }
+[data-theme="tricot"] .tile:hover { transform: translateY(-3px) rotate(-.6deg); }
+[data-theme="tricot"] .tiles > .tile:nth-child(even):hover { transform: translateY(-3px) rotate(.6deg); }
+[data-theme="tricot"] .heart { color: #e0708a; }
+[data-theme="tricot"] .btn-primary { background: var(--sage-deep); box-shadow: 0 3px 0 #9a4a64; }
+[data-theme="tricot"] .btn-primary:hover { background: #a9506d; }
+[data-theme="tricot"] .grid-scroll { scrollbar-color: #e7c7d3 transparent; }
+
+/* Visionneuse, fenêtres, accueil */
+[data-theme="tricot"] .viewer { background: #2f2636; }
+[data-theme="tricot"] .modal-box, [data-theme="tricot"] .welcome-box, [data-theme="tricot"] .panel {
+  outline: 2px dashed #f2d3dd; outline-offset: -12px;
+}
+[data-theme="tricot"] #m-bar {
+  background: repeating-linear-gradient(-45deg, #f4a3b8 0 10px, #f9c0b4 10px 20px, #f6cf6f 20px 30px, #93d3b2 30px 40px, #9fd4e8 40px 50px, #c3a8ec 50px 60px);
+  background-size: 85px 85px; animation: yarn 1.6s linear infinite;
+}
+[data-theme="tricot"] .progress { background: #f6ebf0; }
+[data-theme="tricot"] .welcome {
+  background:
+    radial-gradient(800px 500px at 90% 0%, #fde0e8, transparent 60%),
+    radial-gradient(800px 500px at 0% 100%, #d7f0e3, transparent 60%),
+    var(--bg);
+}
+[data-theme="tricot"] .drop { background: rgba(253, 240, 244, .9); }
+@keyframes yarn { to { background-position: 85px 0; } }
+.theme-label { display: flex; align-items: center; gap: 9px; }
+.yarn {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  background: repeating-linear-gradient(-35deg, #c9a3b4 0 2px, #e3cdd6 2px 4px);
+}
+[data-theme="tricot"] .yarn { background: repeating-linear-gradient(-35deg, #f4a3b8 0 2px, #fbd3de 2px 4px); }
