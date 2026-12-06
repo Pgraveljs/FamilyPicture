@@ -411,24 +411,48 @@ select {
 [data-theme="tricot"] .inbox-text span { color: #4f6a5c; }
 [data-theme="tricot"] .inbox-card.has-items .inbox-text span { color: #7a5b22; }
 
-/* Éléments du menu : la sélection est une pièce de laine colorée, avec couture */
-[data-theme="tricot"] .nav-item, [data-theme="tricot"] .year-btn, [data-theme="tricot"] .month-btn { border-radius: 999px; }
-[data-theme="tricot"] .nav-item.active, [data-theme="tricot"] .year-btn.active, [data-theme="tricot"] .month-btn.active {
+/* Éléments du menu : chacun est un écusson de tissu cousu sur le tricot */
+[data-theme="tricot"] .views, [data-theme="tricot"] .years { gap: 8px; }
+[data-theme="tricot"] .nav-item, [data-theme="tricot"] .year-btn, [data-theme="tricot"] .month-btn {
   --patch: #f7b9c9;
-  background: var(--knit), var(--patch); color: #3f2a3c; font-weight: 700;
-  outline: 2px dashed rgba(255, 255, 255, .95); outline-offset: -5px;
-  box-shadow: 0 3px 0 rgba(74, 60, 78, .12);
+  --thread: color-mix(in srgb, var(--patch), #5b3f6a 45%);
+  position: relative; border-radius: 14px; padding: 11px 16px;
+  background: var(--knit), color-mix(in srgb, var(--patch), #fff 45%);
+  border: 2px solid color-mix(in srgb, var(--patch), #5b3f6a 12%);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--patch), #5b3f6a 22%), 0 3px 8px rgba(74, 60, 78, .08);
+  transform: rotate(-.6deg);
+  transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), background .2s, box-shadow .2s;
 }
+/* La couture : points de fil tout autour, un peu en retrait du bord */
+[data-theme="tricot"] .nav-item::after, [data-theme="tricot"] .year-btn::after, [data-theme="tricot"] .month-btn::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 10px; pointer-events: none;
+  border: 2px dashed var(--thread); opacity: .75;
+}
+[data-theme="tricot"] .views > :nth-child(even), [data-theme="tricot"] .years > .year-btn:nth-of-type(even),
+[data-theme="tricot"] .months > :nth-child(even) { transform: rotate(.5deg); }
+[data-theme="tricot"] .nav-item:hover, [data-theme="tricot"] .year-btn:hover, [data-theme="tricot"] .month-btn:hover {
+  background: var(--knit), color-mix(in srgb, var(--patch), #fff 20%);
+  transform: rotate(0) translateY(-2px);
+}
+[data-theme="tricot"] .nav-item.active, [data-theme="tricot"] .year-btn.active, [data-theme="tricot"] .month-btn.active {
+  background: var(--knit), var(--patch); color: #3f2a3c; font-weight: 700;
+  border-color: color-mix(in srgb, var(--patch), #5b3f6a 25%);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--patch), #5b3f6a 35%), 0 8px 16px rgba(74, 60, 78, .16);
+  transform: rotate(0) translateY(-2px) scale(1.02);
+}
+[data-theme="tricot"] .nav-item.active::after, [data-theme="tricot"] .year-btn.active::after,
+[data-theme="tricot"] .month-btn.active::after { opacity: 1; }
+[data-theme="tricot"] .nav-item em, [data-theme="tricot"] .year-btn em, [data-theme="tricot"] .month-btn em,
 [data-theme="tricot"] .nav-item.active em, [data-theme="tricot"] .year-btn.active em,
 [data-theme="tricot"] .month-btn.active em { color: #5d4458; }
-[data-theme="tricot"] #nav-review.attention.active span { color: #3f2a3c; }
-[data-theme="tricot"] .views .nav-item[data-view="favorites"].active { --patch: #f9c0b4; }
-[data-theme="tricot"] .views .nav-item[data-view="review"].active { --patch: #fbe0a0; }
-[data-theme="tricot"] .views .nav-item[data-view="duplicates"].active { --patch: #bfe0f4; }
-[data-theme="tricot"] .views .nav-item[data-view="trash"].active { --patch: #c8ebd8; }
+[data-theme="tricot"] #nav-review.attention span { color: #9a6410; }
+[data-theme="tricot"] .views .nav-item[data-view="favorites"] { --patch: #f9c0b4; }
+[data-theme="tricot"] .views .nav-item[data-view="review"] { --patch: #fbe0a0; }
+[data-theme="tricot"] .views .nav-item[data-view="duplicates"] { --patch: #bfe0f4; }
+[data-theme="tricot"] .views .nav-item[data-view="trash"] { --patch: #c8ebd8; }
 [data-theme="tricot"] .sidebar-title { color: #8a5aa0; }
 
-/* Chaque année a sa pelote de couleur */
+/* Chaque année a sa pelote et son tissu de couleur */
 [data-theme="tricot"] .year-btn > :first-child::before {
   content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 10px; vertical-align: -1px;
   border-radius: 50%; background: repeating-linear-gradient(-35deg, var(--yarn) 0 2px, color-mix(in srgb, var(--yarn), #fff 45%) 2px 4px);
@@ -440,7 +464,8 @@ select {
 [data-theme="tricot"] .years > .year-btn:nth-of-type(6n+4) { --yarn: #93d3b2; --patch: #c8ebd8; }
 [data-theme="tricot"] .years > .year-btn:nth-of-type(6n+5) { --yarn: #c3a8ec; --patch: #e8d9fb; }
 [data-theme="tricot"] .years > .year-btn:nth-of-type(6n+6) { --yarn: #f7ad8a; --patch: #fcd3bd; }
-[data-theme="tricot"] .months { border-left: 2px dashed rgba(255, 255, 255, .9); }
+[data-theme="tricot"] .months { gap: 6px; padding-left: 10px; margin-top: 4px; border-left: 2px dashed rgba(255, 255, 255, .9); }
+[data-theme="tricot"] .month-btn { --patch: #fdeef2; padding: 8px 14px; }
 [data-theme="tricot"] .theme-switch:hover { background: rgba(255, 255, 255, .4); }
 [data-theme="tricot"] .switch-track { background: #cbb8e6; }
 [data-theme="tricot"] .theme-switch input:checked + .switch-track {
@@ -491,3 +516,4 @@ select {
   background: repeating-linear-gradient(-35deg, #c9a3b4 0 2px, #e3cdd6 2px 4px);
 }
 [data-theme="tricot"] .yarn { background: repeating-linear-gradient(-35deg, #f4a3b8 0 2px, #fbd3de 2px 4px); }
+[data-theme="tricot"] .month-btn.active { --patch: #f7b9c9; }
