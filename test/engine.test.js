@@ -331,3 +331,17 @@ test('import : seulement photos et vidéos, originaux intacts, pas de double cop
   assert.ok(fs.existsSync(path.join(src, 'a.jpg')));
   assert.equal((await importPaths(lib, [src])).copied, 0);
 });
+
+test('import : deux dossiers « Photos » avec un IMG_0001.JPG différent → les deux sont gardés', async () => {
+  const pc = path.join(tmp, 'PC', 'Photos');
+  const disque = path.join(tmp, 'Disque', 'Photos');
+  await photo(path.join(pc, 'IMG_0001.JPG'), { DateTimeOriginal: '2015:01:01 10:00:00' });
+  await photo(path.join(disque, 'IMG_0001.JPG'), { DateTimeOriginal: '2021:06:06 10:00:00' });
+  fs.copyFileSync(path.join(pc, 'IMG_0001.JPG'), path.join(disque, 'pareil.jpg'));
+  await photo(path.join(pc, 'pareil.jpg'), { DateTimeOriginal: '2015:01:01 10:00:00' }); // même contenu
+  const r = await importPaths(lib, [pc, disque]);
+  assert.equal(r.copied, 3);
+  assert.equal(r.same, 1);
+  const s = await classifyInbox(lib);
+  assert.equal(s.classes, 2, 'les deux IMG_0001 sont rangées');
+});
