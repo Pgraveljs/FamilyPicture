@@ -514,3 +514,4 @@ select {
 .theme-label { display: flex; align-items: center; gap: 9px; }
 .theme-label svg { flex: none; color: var(--sage); }
 [data-theme="tricot"] .month-btn.active { --patch: #f7b9c9; }
+[data-theme="tricot"] .zoom input { accent-color: var(--sage-deep); }

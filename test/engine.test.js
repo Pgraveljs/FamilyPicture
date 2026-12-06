@@ -189,7 +189,37 @@ test('ancien index.json : converti, favoris conservés', async () => {
   reopened.close();
   const again = await new Library(lib.root).open();
   assert.equal(again.items.abc.favorite, true, 'gardé dans la base');
+  again.remove('abc'); // bibliothèque vidée : l'ancien index ne doit pas revenir
   again.close();
+  fs.writeFileSync(path.join(lib.paths.data, 'index.copie-de-secours.json'), JSON.stringify(legacy));
+  const emptied = await new Library(lib.root).open();
+  assert.equal(Object.keys(emptied.items).length, 0);
+  emptied.close();
+});
+
+test('écriture automatique qui échoue : pas de plantage, réessayée au save()', async () => {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
+  await classifyInbox(lib);
+  const [id] = Object.keys(lib.items);
+  const realDb = lib.db;
+  lib.db = { prepare() { throw new Error('disque débranché'); }, exec() {}, close() {} };
+  const errors = [];
+  const orig = console.error;
+  console.error = (...a) => errors.push(a.join(' '));
+  try {
+    lib.items[id].favorite = true;
+    await new Promise((r) => setImmediate(r));
+  } finally {
+    console.error = orig;
+  }
+  assert.equal(errors.length, 1);
+  await assert.rejects(lib.save(), /débranché/);
+  lib.db = realDb; // disque rebranché
+  await lib.save();
+  lib.close();
+  const reopened = await new Library(lib.root).open();
+  assert.equal(reopened.items[id].favorite, true);
+  reopened.close();
 });
 
 test('index abîmé : réparé depuis la copie de secours, favoris conservés', async () => {

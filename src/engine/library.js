@@ -68,11 +68,13 @@ class Library {
       // Cache le dossier technique dans l'Explorateur.
       require('child_process').spawnSync('attrib', ['+h', this.paths.data], { windowsHide: true });
     }
+    const isNew = !(await exists(this.dbFile));
     this.db = await this._openDatabase();
     for (const row of this.db.prepare('SELECT hash, data FROM items').iterate()) {
       this.items[row.hash] = this._track(row.hash, JSON.parse(row.data));
     }
-    if (!Object.keys(this.items).length) await this._migrateLegacyIndex();
+    // Seulement à la création de la base : une bibliothèque vidée ne doit pas ressusciter l'ancien index.
+    if (isNew) await this._migrateLegacyIndex();
     // Base lisible : copie de secours pour la prochaine fois (copie cohérente, même base ouverte).
     await fsp.rm(this.backupFile, { force: true });
     this.db.exec(`VACUUM INTO '${this.backupFile.replace(/'/g, "''")}'`);
@@ -104,12 +106,12 @@ class Library {
 
   // Bibliothèque créée avec une version précédente : on reprend son index.json (favoris compris).
   async _migrateLegacyIndex() {
-    const legacy = (await readIndex(this.legacyIndex))
-      || (await readIndex(path.join(this.paths.data, 'index.copie-de-secours.json')));
+    const legacyBackup = path.join(this.paths.data, 'index.copie-de-secours.json');
+    const legacy = (await readIndex(this.legacyIndex)) || (await readIndex(legacyBackup));
     if (!legacy) return;
     for (const [hash, rec] of Object.entries(legacy)) this.add(hash, rec);
     this._flush();
-    await fsp.rename(this.legacyIndex, `${this.legacyIndex}.ancien`).catch(() => {});
+    for (const f of [this.legacyIndex, legacyBackup]) await fsp.rename(f, `${f}.ancien`).catch(() => {});
     await this.log({ action: 'index converti en base SQLite', photos: Object.keys(legacy).length });
   }
 
@@ -129,7 +131,13 @@ class Library {
 
   // Les changements rapprochés sont regroupés en une seule écriture.
   _schedule() {
-    if (!this._flushTimer) this._flushTimer = setImmediate(() => this._flush());
+    if (this._flushTimer) return;
+    this._flushTimer = setImmediate(() => {
+      this._flushTimer = null;
+      // Disque débranché ou plein : on garde les changements en attente, le prochain save() réessaie
+      // (et signale l'erreur) ; surtout pas de plantage en arrière-plan.
+      try { this._flush(); } catch (e) { console.error('Index non enregistré :', e.message); }
+    });
   }
 
   _flush() {
@@ -169,9 +177,12 @@ class Library {
 
   close() {
     if (!this.db) return;
-    this._flush();
-    this.db.close();
-    this.db = null;
+    try {
+      this._flush();
+    } finally {
+      this.db.close();
+      this.db = null;
+    }
   }
 
   async log(entry) {

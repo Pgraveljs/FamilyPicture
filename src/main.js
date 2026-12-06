@@ -329,6 +329,11 @@ app.whenReady().then(async () => {
   devScreenshot();
 });
 
+// Fermeture propre de l'index dans tous les cas (fenêtre fermée, relance après changement de dossier…).
+app.on('will-quit', () => {
+  try { lib?.close(); } catch { /* déjà fermée */ }
+});
+
 app.on('window-all-closed', async () => {
   try { lib?.close(); } catch { /* déjà fermée */ }
   await exiftool.end().catch(() => {});

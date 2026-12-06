@@ -716,7 +716,8 @@ function showSummary(s) {
   const ul = $('#m-summary');
   ul.replaceChildren();
   const line = (txt) => ul.append(el('li', {}, txt));
-  line(`✅ ${plural(s.classes, 'photo rangée', 'photos rangées')}`);
+  if (s.classes) line(`✅ ${plural(s.classes, 'photo rangée', 'photos rangées')}`);
+  else if (s.doublons && !s.aVerifier) line('✅ Aucune nouvelle photo : vous les aviez déjà toutes');
   if (s.doublons) line(`🔁 ${plural(s.doublons, 'doublon mis de côté', 'doublons mis de côté')} (dossier « Doublons »)`);
   if (s.aVerifier) line(`⚠️ ${plural(s.aVerifier, 'photo sans date', 'photos sans date')} : voir « À vérifier »`);
   if (s.ignores) line(`📄 ${plural(s.ignores, 'autre fichier', 'autres fichiers')} (pas des photos) mis dans « Autres fichiers »`);
