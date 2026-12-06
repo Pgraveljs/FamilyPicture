@@ -1,0 +1,160 @@
+# Photos de famille
+
+Application Windows pour garder les photos et vidéos de famille **sur son propre disque**, sans service en ligne.
+On dépose les photos dans un dossier « À classer » et l'application les range toute seule par **année et par mois**.
+Elle met aussi les doublons de côté et regroupe les photos sans date pour qu'on les vérifie.
+Les photos restent des fichiers normaux, visibles dans l'Explorateur Windows.
+
+---
+
+## Installation
+
+### Ce qu'il faut
+- Un PC sous **Windows 10 ou 11**.
+- Assez de place sur le disque où iront les photos : la taille de la collection, plus un peu de marge.
+- Le fichier **`Photos de famille.zip`** (environ 150 Mo). Voir [Fabriquer le fichier .zip](#fabriquer-le-fichier-zip) plus bas.
+
+Aucun droit d'administrateur n'est nécessaire et rien n'est installé dans Windows.
+
+### Étape 1 : extraire le .zip
+1. Faites un clic droit sur `Photos de famille.zip`, puis **Extraire tout…**, puis **Extraire**.
+2. Vous obtenez un dossier **Photos de famille** qui contient :
+   ```
+   Photos de famille\
+   ├── Application\                       ← le programme (ne pas y toucher)
+   ├── Ouvrir Photos de famille.cmd       ← pour le premier lancement
+   └── LISEZ-MOI - Photos de famille.txt
+   ```
+
+> ⚠️ N'ouvrez pas l'application directement depuis le .zip : il faut d'abord l'extraire.
+
+### Étape 2 : mettre le dossier au bon endroit
+Déplacez le dossier **Photos de famille** là où vous voulez **garder vos photos**, par exemple :
+- `D:\Photos de famille` (deuxième disque du PC),
+- `E:\Photos de famille` (disque dur externe).
+
+**Les photos sont rangées dans ce même dossier**, à côté de l'application. Choisissez donc un disque qui a assez de place.
+Évitez le Bureau, Téléchargements et les dossiers temporaires : l'application affiche un avertissement si vous le faites.
+
+### Étape 3 : premier lancement
+1. Ouvrez le dossier, puis double-cliquez sur **Ouvrir Photos de famille**.
+2. Si Windows affiche **« Windows a protégé votre ordinateur »**, cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+   Ce message vient du fait que l'application n'est pas signée par un éditeur commercial.
+3. L'écran **Bienvenue** affiche le dossier choisi. Laissez la case **Créer un raccourci sur le Bureau** cochée, puis cliquez sur **Ranger mes photos ici**.
+
+Ensuite :
+- un raccourci **Photos de famille** apparaît sur le Bureau et dans le dossier. C'est lui qu'on utilise à partir de maintenant ;
+- le fichier `Ouvrir Photos de famille.cmd` disparaît, il ne sert plus.
+
+### Si l'antivirus bloque l'application
+Certains antivirus (Avast, par exemple) bloquent par prudence les programmes récents ou non signés.
+Si c'est le cas, ouvrez l'antivirus et ajoutez le dossier **`Photos de famille\Application`** à ses **exceptions**, puis relancez.
+
+---
+
+## Premier import des photos
+
+> 💡 Conseil : commencez par **quelques centaines de photos** pour vérifier que tout se passe bien avant d'importer toute la collection.
+
+Il y a deux façons d'ajouter des photos :
+- **Glisser-déposer** des photos ou des dossiers entiers sur la fenêtre de l'application. Elles sont **copiées**, les originaux ne bougent pas. On peut glisser un disque externe entier : seules les photos et vidéos sont prises.
+- **Copier les fichiers** dans le dossier **📥 À classer** avec l'Explorateur, puis cliquer sur **Classer maintenant**.
+
+On peut tout importer, même plusieurs copies de la même collection (export Amazon Photos, copie du PC, copie du disque externe). Les doublons sont reconnus à leur contenu et mis de côté.
+
+Durée indicative : environ **20 minutes pour 20 000 photos** sur un disque interne rapide. Un disque externe peut être plus lent.
+On peut fermer l'application en cours de route : le classement reprend proprement à l'ouverture suivante.
+
+---
+
+## Où sont mes photos ?
+
+```
+Photos de famille\
+├── 2023\
+│   ├── 2023-01 Janvier\
+│   │   ├── 2023-01-14_153022.jpg
+│   │   └── …
+│   └── 2023-02 Février\
+├── 2024\ …
+├── 📥 À classer\            ← dépôt : tout ce qui est mis ici est rangé automatiquement
+├── ⚠️ À vérifier\           ← photos sans date (on peut leur donner une date dans l'application)
+├── 🔁 Doublons\             ← copies exactes de photos déjà rangées (à supprimer depuis l'application)
+├── 🗑️ Corbeille\            ← photos supprimées, récupérables tant que la corbeille n'est pas vidée
+├── 🗂️ Autres fichiers\      ← fichiers qui ne sont pas des photos
+├── Application\             ← le programme
+└── Photos de famille.lnk    ← raccourci
+```
+
+Un dossier caché, `.photos-de-famille`, contient l'index (favoris, dates corrigées…), les vignettes et le journal des opérations.
+**Ne le supprimez pas.** S'il est abîmé, l'application le répare toute seule au démarrage.
+
+On peut aussi renommer, déplacer ou supprimer des photos avec l'Explorateur : l'application s'en rend compte à l'ouverture suivante.
+
+---
+
+## Mettre à jour l'application
+1. Fermez l'application.
+2. Extrayez le nouveau `Photos de famille.zip` dans un dossier temporaire.
+3. Remplacez le dossier **`Application`** de votre bibliothèque par le nouveau dossier `Application`.
+
+Les photos, les favoris et les réglages sont conservés : ils ne sont pas dans le dossier `Application`.
+
+## Déplacer la bibliothèque sur un autre disque
+Fermez l'application et déplacez **tout** le dossier `Photos de famille`, avec le dossier caché `.photos-de-famille` qu'il contient.
+Ouvrez ensuite l'application depuis le raccourci du nouveau dossier. Le raccourci du Bureau pointe encore vers l'ancien emplacement : supprimez-le et faites-en un nouveau.
+
+## Désinstaller
+Supprimez le dossier **`Application`** et le raccourci du Bureau. Vos photos restent là où elles sont.
+
+---
+
+## Problèmes fréquents
+
+| Situation | Que faire |
+|---|---|
+| « Windows a protégé votre ordinateur » | **Informations complémentaires** puis **Exécuter quand même**. |
+| L'antivirus bloque `Photos de famille.exe` | Ajouter le dossier `Application` aux exceptions de l'antivirus. |
+| « Impossible d'ouvrir la bibliothèque » au démarrage | Mettre le dossier sur un disque où l'on peut écrire (pas un CD, pas un dossier protégé). |
+| Une vidéo ne se lit pas | Cliquer sur **Ouvrir avec le lecteur de Windows** dans la visionneuse. |
+| Une photo n'a pas la bonne date | L'ouvrir et choisir la date : elle est déplacée dans le bon mois. |
+| Une photo supprimée par erreur | Menu **Corbeille**, ouvrir la photo, **Remettre dans mes photos**. |
+
+---
+
+## Pour les développeurs
+
+### Prérequis
+- **Node.js 22.13 ou plus récent** (le moteur utilise `node:sqlite`) et **npm**.
+- Windows. ExifTool est fourni par le paquet `exiftool-vendored`.
+
+### Commandes
+```bash
+npm install          # dépendances
+npm start            # lance l'app en développement (bibliothèque : ./test-library, ou la variable FP_LIBRARY)
+npm test             # tests du moteur
+npm run simulation   # simulation « vraie vie » : ~3 000 fichiers, doublons, coupure en plein classement
+npm run classer      # classe « À classer » en ligne de commande, sans interface
+npm run dist         # fabrique dist/Photos de famille.zip
+```
+
+### Fabriquer le fichier .zip
+```bash
+npm install
+npm run dist
+```
+Le fichier prêt à donner est **`dist/Photos de famille.zip`**. Il n'est pas dans le dépôt Git : on le transmet par clé USB, disque externe, etc.
+
+### Organisation du code
+| Dossier | Contenu |
+|---|---|
+| `src/main.js` | Processus principal Electron : fenêtre, emplacement de la bibliothèque, communication avec l'interface |
+| `src/engine/` | Moteur : classement, dates, doublons, synchronisation avec le disque, corbeille, import, index SQLite |
+| `src/ui/` | Interface (HTML/CSS/JS) : styles « sobre » et « tricot » |
+| `src/media-server.js` | Vignettes et aperçus (protocole `fp://`) |
+| `scripts/` | Fabrication du .zip, de l'icône, classement en ligne de commande, simulation |
+| `test/` | Tests automatiques |
+
+### Branches
+- `develop` : le travail en cours.
+- `main` : versions jugées stables, fusionnées depuis `develop`.
