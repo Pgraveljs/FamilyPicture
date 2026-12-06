@@ -180,6 +180,19 @@ select {
   max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .35); animation: fade .3s ease;
 }
+/* Zoom dans la visionneuse */
+.viewer-stage { overflow: hidden; }
+.viewer-stage img.zoomable { transition: transform .22s cubic-bezier(.2, .8, .2, 1); transform-origin: center center; will-change: transform; }
+.viewer-stage img.zoomable.dragging, .viewer-stage img.zoomable.instant { transition: none; }
+.viewer-stage img.zoomed { cursor: grab; border-radius: 0; }
+.viewer-stage img.zoomed.dragging { cursor: grabbing; }
+.zoom-ctl {
+  display: flex; align-items: center; border-radius: 999px; padding: 3px;
+  background: rgba(255, 255, 255, .10); backdrop-filter: blur(10px);
+}
+.zoom-ctl button { border: 0; background: transparent; color: #fff; height: 38px; min-width: 38px; border-radius: 999px; font-size: 20px; line-height: 1; }
+.zoom-ctl button:hover { background: rgba(255, 255, 255, .16); }
+.zoom-ctl #vz-fit { font-size: 14px; font-weight: 600; min-width: 64px; font-variant-numeric: tabular-nums; }
 .video-fallback { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
 .video-fallback img { max-width: min(560px, 70vw); max-height: 50vh; border-radius: 14px; opacity: .55; box-shadow: none; }
 .video-fallback p { margin: 0; font-family: var(--serif); font-size: 22px; font-variation-settings: "SOFT" 100; }

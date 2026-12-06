@@ -349,10 +349,12 @@ function showCurrent() {
     video.addEventListener('error', fallback);
     video.addEventListener('loadedmetadata', () => { if (!video.videoWidth) fallback(); });
     stage.replaceChildren(video);
+    vzAttach(null);
   } else {
-    const img = el('img', { src: `fp://view/${it.id}`, alt: it.name });
+    const img = el('img', { src: `fp://view/${it.id}`, alt: it.name, class: 'zoomable', draggable: 'false' });
     img.onerror = () => { img.onerror = null; img.src = `fp://thumb/${it.id}`; };
     stage.replaceChildren(img);
+    vzAttach(img);
   }
   $('#v-ambient').style.backgroundImage = `url("fp://thumb/${it.id}")`;
   const d = parseDate(it.date);
@@ -373,6 +375,106 @@ function showCurrent() {
   $('#v-prev').disabled = state.viewerIndex <= 0;
   $('#v-next').disabled = state.viewerIndex >= state.list.length - 1;
 }
+
+// ---------- Zoom dans la visionneuse ----------
+// vz.s = agrandissement (1 = photo entière à l'écran), vz.x / vz.y = déplacement en pixels.
+const vz = { img: null, s: 1, x: 0, y: 0, drag: null };
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+function vzAttach(img) {
+  Object.assign(vz, { img, s: 1, x: 0, y: 0, drag: null });
+  $('#v-zoom').hidden = !img;
+  vzRender();
+}
+
+// Jusqu'à 3× la résolution réelle de la photo (au moins 4×).
+function vzMax() {
+  const { img } = vz;
+  if (!img || !img.offsetWidth) return 4;
+  return Math.max(4, (3 * img.naturalWidth) / img.offsetWidth);
+}
+
+// Centre de la photo à l'écran sans zoom (sa place normale dans la visionneuse).
+function vzCenter() {
+  const stage = $('#v-stage').getBoundingClientRect();
+  return {
+    x: stage.left + vz.img.offsetLeft + vz.img.offsetWidth / 2,
+    y: stage.top + vz.img.offsetTop + vz.img.offsetHeight / 2,
+  };
+}
+
+// La photo agrandie ne peut pas sortir de l'écran : on borne le déplacement.
+function vzBound() {
+  const stage = $('#v-stage');
+  const mx = Math.max(0, (vz.img.offsetWidth * vz.s - stage.clientWidth) / 2);
+  const my = Math.max(0, (vz.img.offsetHeight * vz.s - stage.clientHeight) / 2);
+  vz.x = clamp(vz.x, -mx, mx);
+  vz.y = clamp(vz.y, -my, my);
+}
+
+function vzRender(instant = false) {
+  const { img } = vz;
+  if (!img) return;
+  img.classList.toggle('instant', instant);
+  img.classList.toggle('zoomed', vz.s > 1.001);
+  img.style.transform = vz.s > 1.001 ? `translate(${vz.x}px, ${vz.y}px) scale(${vz.s})` : '';
+  $('#vz-fit').textContent = `${Math.round(vz.s * 100)} %`;
+}
+
+// Zoome vers un point de l'écran (la position de la souris) : ce point reste sous la souris.
+function vzZoomTo(scale, px, py, instant = false) {
+  if (!vz.img) return;
+  const c = vzCenter();
+  if (px == null) { px = c.x; py = c.y; }
+  const next = clamp(scale, 1, vzMax());
+  const qx = (px - c.x - vz.x) / vz.s;
+  const qy = (py - c.y - vz.y) / vz.s;
+  vz.x = px - c.x - next * qx;
+  vz.y = py - c.y - next * qy;
+  vz.s = next;
+  if (next <= 1.001) { vz.s = 1; vz.x = 0; vz.y = 0; }
+  vzBound();
+  vzRender(instant);
+}
+
+const vzStep = (factor) => vzZoomTo(vz.s * factor);
+const vzReset = () => vzZoomTo(1);
+
+const stageEl = $('#v-stage');
+stageEl.addEventListener('wheel', (e) => {
+  if (!vz.img) return;
+  e.preventDefault();
+  // Molette ou pincement sur le pavé tactile (ctrlKey) ; le pincement donne de plus petits pas.
+  const speed = e.ctrlKey ? 0.01 : 0.0015;
+  vzZoomTo(vz.s * Math.exp(-e.deltaY * speed), e.clientX, e.clientY, true);
+}, { passive: false });
+
+stageEl.addEventListener('dblclick', (e) => {
+  if (!vz.img || e.target !== vz.img) return;
+  if (vz.s > 1.001) vzReset();
+  else vzZoomTo(Math.max(2.5, vz.img.naturalWidth / vz.img.offsetWidth), e.clientX, e.clientY);
+});
+
+stageEl.addEventListener('pointerdown', (e) => {
+  if (!vz.img || e.target !== vz.img || vz.s <= 1.001 || e.button !== 0) return;
+  vz.drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x: vz.x, y: vz.y };
+  vz.img.setPointerCapture(e.pointerId);
+  vz.img.classList.add('dragging');
+});
+stageEl.addEventListener('pointermove', (e) => {
+  if (!vz.drag || e.pointerId !== vz.drag.id) return;
+  vz.x = vz.drag.x + (e.clientX - vz.drag.px);
+  vz.y = vz.drag.y + (e.clientY - vz.drag.py);
+  vzBound();
+  vzRender(true);
+});
+const endDrag = () => { if (vz.drag) { vz.drag = null; vz.img?.classList.remove('dragging'); } };
+stageEl.addEventListener('pointerup', endDrag);
+stageEl.addEventListener('pointercancel', endDrag);
+
+$('#vz-in').onclick = () => vzStep(1.6);
+$('#vz-out').onclick = () => vzStep(1 / 1.6);
+$('#vz-fit').onclick = vzReset;
 
 function videoFallback(it) {
   const img = el('img', { src: `fp://thumb/${it.id}`, alt: '', draggable: 'false' });
@@ -509,7 +611,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeViewer(); return; }
   if (e.target.tagName === 'INPUT') return;
   const it = state.list[state.viewerIndex];
-  if (e.key === 'ArrowLeft') move(-1);
+  if (e.key === '+' || e.key === '=') vzStep(1.6);
+  else if (e.key === '-' || e.key === '_') vzStep(1 / 1.6);
+  else if (e.key === '0') vzReset();
+  else if (e.key === 'ArrowLeft') move(-1);
   else if (e.key === 'ArrowRight') move(1);
   else if (e.key.toLowerCase() === 'f' && it && !it.trashed) toggleFavorite();
   else if (e.key === 'Delete' && it && !it.trashed) trashCurrent();
