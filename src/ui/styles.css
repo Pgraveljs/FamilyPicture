@@ -20,6 +20,11 @@
   --sand: #efe7dc;
   --rose: #c9908a;        /* favoris */
   --amber: #b08447;       /* à vérifier */
+  --side-bg: #e6ebe4;     /* menu : sauge pâle, se détache du fond */
+  --side-line: #d2dbd3;
+  --side-hover: #d8e1d9;
+  --side-text: #262c28;
+  --side-muted: #5d665f;
   --radius: 18px;
   --radius-sm: 12px;
   --shadow-sm: 0 1px 2px rgba(46, 52, 48, .05), 0 2px 8px rgba(46, 52, 48, .04);
@@ -65,15 +70,15 @@ button { cursor: pointer; }
 .sidebar {
   width: 284px; flex: none; display: flex; flex-direction: column; gap: 18px;
   margin: 14px 0 14px 14px; padding: 22px 14px;
-  background: var(--panel-glass); backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, .7); border-radius: 24px; box-shadow: var(--shadow-sm);
+  background: var(--side-bg); color: var(--side-text);
+  border: 1px solid var(--side-line); border-radius: 24px; box-shadow: var(--shadow-sm);
   overflow-y: auto; scrollbar-width: thin; scrollbar-color: transparent transparent;
 }
-.sidebar:hover { scrollbar-color: #cfd6cf transparent; }
+.sidebar:hover { scrollbar-color: #b9c6bc transparent; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
 .brand-mark {
   display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px;
-  background: var(--sage-soft); color: var(--sage-deep);
+  background: var(--sage); color: #fff;
 }
 .brand h1 {
   margin: 0; font-family: var(--serif); font-weight: 500; font-size: 22px; letter-spacing: -.01em;
@@ -82,7 +87,8 @@ button { cursor: pointer; }
 
 .inbox-card {
   display: flex; flex-direction: column; gap: 10px; padding: 18px;
-  border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--panel); border: 1px solid var(--side-line);
+  box-shadow: var(--shadow-sm);
 }
 .inbox-card.has-items {
   background: linear-gradient(145deg, #e8efe9, #f1ece3);
@@ -90,7 +96,7 @@ button { cursor: pointer; }
 }
 .inbox-text { display: flex; flex-direction: column; gap: 3px; }
 .inbox-text strong { font-size: 16px; }
-.inbox-text span { font-size: 14px; color: var(--muted); line-height: 1.4; }
+.inbox-text span { font-size: 14px; color: var(--side-muted); line-height: 1.4; }
 
 .views, .years { display: flex; flex-direction: column; gap: 2px; }
 .nav-item, .year-btn, .month-btn {
@@ -98,14 +104,18 @@ button { cursor: pointer; }
   border: 0; background: transparent; padding: 10px 14px; border-radius: var(--radius-sm); text-align: left;
   transition: background .15s, color .15s;
 }
-.nav-item:hover, .year-btn:hover, .month-btn:hover { background: var(--sage-mist); }
-.nav-item.active, .year-btn.active, .month-btn.active { background: var(--sage-soft); color: var(--sage-deep); font-weight: 600; }
-.nav-item em, .year-btn em, .month-btn em { font-style: normal; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.nav-item.active em, .year-btn.active em, .month-btn.active em { color: var(--sage); }
+.nav-item, .year-btn, .month-btn { color: var(--side-text); }
+.nav-item:hover, .year-btn:hover, .month-btn:hover { background: var(--side-hover); }
+.nav-item.active, .year-btn.active, .month-btn.active {
+  background: var(--sage-deep); color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgba(85, 112, 96, .25);
+}
+.nav-item em, .year-btn em, .month-btn em { font-style: normal; font-size: 13px; color: var(--side-muted); font-variant-numeric: tabular-nums; }
+.nav-item.active em, .year-btn.active em, .month-btn.active em { color: rgba(255, 255, 255, .85); }
 #nav-review.attention span { color: var(--amber); font-weight: 600; }
-.sidebar-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 6px 14px -6px; }
+#nav-review.attention.active span { color: #fff; }
+.sidebar-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: var(--sage-deep); margin: 6px 14px -6px; }
 .year-btn { font-family: var(--serif); font-size: 18px; font-weight: 500; font-variation-settings: "SOFT" 100; }
-.months { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 8px 14px; padding-left: 8px; border-left: 1px solid var(--line); }
+.months { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 8px 14px; padding-left: 8px; border-left: 2px solid var(--side-line); }
 .month-btn { padding: 7px 12px; font-size: 15px; }
 
 /* ---------- Contenu ---------- */
