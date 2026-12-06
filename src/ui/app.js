@@ -253,6 +253,7 @@ function showCurrent() {
     img.onerror = () => { img.onerror = null; img.src = `fp://thumb/${it.id}`; };
     stage.replaceChildren(img);
   }
+  $('#v-ambient').style.backgroundImage = `url("fp://thumb/${it.id}")`;
   const d = parseDate(it.date);
   $('#v-date').textContent = d
     ? `${dayFmt.format(d)} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
@@ -329,7 +330,7 @@ async function refreshInbox() {
     ? `${plural(inboxCount, 'nouvelle photo', 'nouvelles photos')} à classer`
     : 'Rien à classer';
   $('#inbox-sub').textContent = inboxCount
-    ? 'Elles seront rangées par année et par mois.'
+    ? (inboxCount > 1 ? 'Elles seront rangées' : 'Elle sera rangée') + ' par année et par mois.'
     : 'Glissez des photos sur la fenêtre, ou déposez-les dans « À classer ».';
   $('#btn-classify').hidden = inboxCount === 0;
 }

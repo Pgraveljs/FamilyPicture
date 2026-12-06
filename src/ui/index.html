@@ -9,7 +9,12 @@
 </head>
 <body>
   <aside class="sidebar">
-    <h1 class="brand">Photos de famille</h1>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20 4c-7.5 0-13 3.6-14.6 9.7-.5 1.8-.6 3.5-.4 5.1l-1.7 1.7 1.4 1.4 1.7-1.7c1.6.2 3.3.1 5.1-.4C17.6 18.2 20 12.6 20 4Zm-8.8 13.6c-1.2.3-2.3.4-3.4.3l6.4-6.4-1.4-1.4-6.4 6.4c-.1-1.1 0-2.2.3-3.4C8.1 8.8 12 6.4 17.9 6.1c-.4 5.8-2.6 10.2-6.7 11.5Z"/></svg>
+      </span>
+      <h1>Photos de famille</h1>
+    </div>
 
     <section id="inbox-card" class="inbox-card">
       <div class="inbox-text">
@@ -46,7 +51,7 @@
           <option value="">Tous les appareils</option>
         </select>
         <label class="zoom" title="Taille des vignettes">
-          <span aria-hidden="true">🔍</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
           <input id="zoom" type="range" min="110" max="320" step="10" value="180">
         </label>
       </div>
@@ -58,6 +63,7 @@
 
   <!-- Visionneuse plein écran -->
   <div id="viewer" class="viewer" hidden>
+    <div class="viewer-ambient" id="v-ambient" aria-hidden="true"></div>
     <button class="viewer-close" id="v-close" title="Fermer (Échap)">✕</button>
     <button class="viewer-nav prev" id="v-prev" title="Précédente (←)">‹</button>
     <div class="viewer-stage" id="v-stage"></div>

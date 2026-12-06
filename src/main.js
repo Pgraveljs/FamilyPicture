@@ -83,7 +83,7 @@ async function createWindow() {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#f6f3ee',
+    backgroundColor: '#f3f1ec',
     title: 'Photos de famille',
     autoHideMenuBar: true,
     webPreferences: {
