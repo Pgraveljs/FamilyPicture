@@ -7,7 +7,7 @@ const { classifyInbox, setDate, exiftool } = require('./engine/classify');
 const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
 const { trashItem, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
-const { albumName, listAlbums, checkDestination, copyToFolder } = require('./engine/albums');
+const { groupName, listGroups, checkDestination, copyToFolder, groupDir, deleteGroup } = require('./engine/regroupements');
 const { createHandler } = require('./media-server');
 
 // Une seule fenêtre de l'app à la fois : deux copies écriraient l'index en même temps.
@@ -121,9 +121,10 @@ function registerIpc() {
   safeHandle('duplicates:delete', () => exclusive(() => {
     send('duplicates:start');
     return deleteDuplicates(lib, throttle((p) => send('duplicates:progress', p)));
-  }));  safeHandle('library:list', async () => {
+  }));
+  safeHandle('library:list', async () => {
     const notice = await ready;
-    return { items: lib.list(), notice };
+    return { items: lib.list(), albums: lib.albumList(), notice };
   });
   safeHandle('classify:run', () => exclusive(() => runClassify()));
   safeHandle('import:drop', (_e, paths) => exclusive(() => importDropped(paths)));
@@ -148,39 +149,52 @@ function registerIpc() {
   });
   safeHandle('folder:open', (_e, which) => shell.openPath(lib.paths[which] || lib.root));
 
-  // Albums : copie des photos choisies dans « Albums\<nom> », ou dans un dossier choisi (autre disque, clé USB…).
-  safeHandle('albums:list', () => listAlbums(lib));
-  safeHandle('albums:copy', async (_e, ids, { name, choose } = {}) => {
+  // ---------- Albums : regroupements par thème, sans copie ni déplacement ----------
+  const albums = () => ({ albums: lib.albumList() });
+  safeHandle('albums:add', (_e, name, ids) => ({ ...lib.addToAlbum(name, ids), ...albums() }));
+  safeHandle('albums:remove', (_e, name, ids) => ({ removed: lib.removeFromAlbum(name, ids), ...albums() }));
+  safeHandle('albums:rename', (_e, name, newName) => ({ name: lib.renameAlbum(name, newName), ...albums() }));
+  safeHandle('albums:delete', (_e, name) => { lib.deleteAlbum(name); return albums(); });
+
+  // ---------- Regroupements temporaires : copies pour exporter ----------
+  // Dans « Regroupements temporaires\<nom> », ou dans un dossier choisi (autre disque, clé USB…).
+  safeHandle('groups:list', () => listGroups(lib));
+  safeHandle('groups:copy', async (_e, ids, { name, choose } = {}) => {
     let dir;
     if (choose) {
       const res = await dialog.showOpenDialog(win, {
         title: 'Où copier les photos choisies ?',
         buttonLabel: 'Copier ici',
-        defaultPath: lastAlbumDir || app.getPath('desktop'),
+        defaultPath: lastGroupDir || app.getPath('desktop'),
         properties: ['openDirectory', 'createDirectory'],
       });
       if (res.canceled || !res.filePaths[0]) return { canceled: true };
       dir = path.resolve(res.filePaths[0]);
-      // Un nom d'album tapé : on crée son dossier à l'endroit choisi (E:\Vacances Gaspésie).
-      const clean = albumName(name);
+      // Un nom tapé : on crée son dossier à l'endroit choisi (E:\Vacances Gaspésie).
+      const clean = groupName(name);
       if (clean && path.basename(dir).toLowerCase() !== clean.toLowerCase()) dir = path.join(dir, clean);
       const problem = checkDestination(lib, dir);
       if (problem) throw new Error(problem);
     } else {
-      const clean = albumName(name);
-      if (!clean) throw new Error('Donnez un nom à l’album.');
-      dir = path.join(lib.paths.albums, clean);
+      const clean = groupName(name);
+      if (!clean) throw new Error('Donnez un nom au regroupement.');
+      dir = path.join(lib.paths.exports, clean);
     }
     return exclusive(async () => {
-      send('albums:start', { total: ids.length });
-      const report = await copyToFolder(lib, ids, dir, throttle((p) => send('albums:progress', p)));
-      lastAlbumDir = dir;
+      send('groups:start', { total: ids.length });
+      const report = await copyToFolder(lib, ids, dir, throttle((p) => send('groups:progress', p)));
+      lastGroupDir = dir;
       return report;
     });
   });
-  safeHandle('albums:open', () => lastAlbumDir && shell.openPath(lastAlbumDir));
+  // Sans nom : le dernier regroupement copié (qui peut être sur une clé USB).
+  safeHandle('groups:open', async (_e, name) => {
+    const dir = name ? groupDir(lib, name) : lastGroupDir;
+    if (dir) { const err = await shell.openPath(dir); if (err) throw new Error(err); }
+  });
+  safeHandle('groups:delete', (_e, name) => exclusive(() => deleteGroup(lib, name)));
 }
-let lastAlbumDir = null;
+let lastGroupDir = null;
 
 async function createWindow() {
   win = new BrowserWindow({
@@ -216,7 +230,7 @@ async function firstSync() {
     return 'Le fichier de suivi de la bibliothèque était abîmé. Il a été réparé à partir de sa copie de secours. Vos photos n’ont pas été touchées.';
   }
   if (lib.recovered === 'rebuild') {
-    return `Le fichier de suivi de la bibliothèque était abîmé. Il a été reconstruit : ${report.ajoutees} photos retrouvées. Vos photos n’ont pas été touchées, mais les favoris sont à refaire.`;
+    return `Le fichier de suivi de la bibliothèque était abîmé. Il a été reconstruit : ${report.ajoutees} photos retrouvées. Vos photos n’ont pas été touchées, mais les favoris et les albums sont à refaire.`;
   }
   return null;
 }
