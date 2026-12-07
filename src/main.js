@@ -324,6 +324,8 @@ function registerSetupIpc() {
 async function devScreenshot() {
   // Développement uniquement : FP_SCREENSHOT=fichier.png [FP_SCRIPT="code js"] capture la fenêtre et quitte.
   if (app.isPackaged || !process.env.FP_SCREENSHOT) return;
+  // Les erreurs de l'interface s'affichent dans le terminal.
+  win.webContents.on('console-message', (e, level, message) => { const lv = e.level ?? level; const msg = e.message ?? message; if (lv === 'error' || lv === 'warning' || lv >= 2) console.log('[interface]', msg); });
   if (lib) await ready;
   await new Promise((r) => setTimeout(r, 2500));
   if (process.env.FP_SCRIPT) {

@@ -357,11 +357,13 @@ test('album : copie des photos choisies, originaux en place, complété sans dou
   const dir = path.join(lib.paths.albums, albumName('Vacances : Gaspésie / 2026'));
   assert.equal(path.basename(dir), 'Vacances - Gaspésie - 2026');
 
+  fs.chmodSync(lib.abs(lib.items[ids[0]].path), 0o444); // original en lecture seule (disque externe, Amazon)
   let r = await copyToFolder(lib, ids.slice(0, 2), dir);
   assert.deepEqual([r.copied, r.same, r.errors.length], [2, 0, 0]);
   r = await copyToFolder(lib, ids, dir); // on complète l'album plus tard
   assert.deepEqual([r.copied, r.same], [1, 2]);
   assert.equal(filesIn(dir).length, 3);
+  for (const f of filesIn(dir)) fs.accessSync(path.join(dir, f), fs.constants.W_OK); // copies modifiables
   for (const rec of Object.values(lib.items)) assert.ok(fs.existsSync(lib.abs(rec.path)), 'original toujours là');
   assert.deepEqual(await listAlbums(lib), ['Vacances - Gaspésie - 2026']);
 

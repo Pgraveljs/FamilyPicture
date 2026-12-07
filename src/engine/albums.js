@@ -69,6 +69,9 @@ async function copyToFolder(lib, ids, destDir, onProgress = () => {}) {
         dest = await freeName(destDir, name, ext);
         await fsp.copyFile(src, dest, FS.COPYFILE_EXCL);
       }
+      // Les photos venues d'un disque externe ou d'Amazon sont souvent en lecture seule :
+      // la copie de l'album, elle, doit pouvoir être modifiée ou supprimée librement.
+      await fsp.chmod(dest, 0o666).catch(() => {});
       report.copied++;
     } catch (e) {
       report.errors.push({ file: name + ext, message: e.code === 'ENOSPC' ? 'plus de place sur le disque' : e.message });

@@ -370,10 +370,22 @@ async function copyToAlbumFlow() {
     $('#album-error').hidden = false;
   };
   const run = async (opts) => {
+    if (albumCopying) return; // double clic : une seule copie
     $('#album-error').hidden = true;
     $('#album').hidden = true;
-    const res = await window.api.copyToAlbum(ids, opts);
-    if (res?.canceled) { $('#album').hidden = false; return; }
+    // La fenêtre de progression est ouverte ici, et fermée ici quoi qu'il arrive :
+    // elle ne dépend pas de l'ordre d'arrivée des messages de progression.
+    if (!opts.choose) startAlbumProgress(ids.length);
+    albumCopying = true;
+    let res;
+    try {
+      res = await window.api.copyToAlbum(ids, opts);
+    } catch (e) {
+      res = { error: e.message || String(e) };
+    } finally {
+      albumCopying = false;
+    }
+    if (res?.canceled) { $('#modal').hidden = true; $('#album').hidden = false; return; }
     if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
     if (res?.error) { fail(res.error); return; }
     showAlbumResult(res);
@@ -418,11 +430,15 @@ $('#sel-done').onclick = async () => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#album').hidden) { $('#album').hidden = true; }
 });
-window.api.on('albums:start', ({ total }) => {
+let albumCopying = false;
+function startAlbumProgress(total) {
   showModal('Copie dans l’album…');
   $('#m-count').textContent = `0 sur ${nf.format(total)}`;
-});
+}
+// Après le choix du dossier (autre disque, clé USB) : la copie commence.
+window.api.on('albums:start', ({ total }) => { if (albumCopying) startAlbumProgress(total); });
 window.api.on('albums:progress', ({ done, total, file }) => {
+  if (!albumCopying) return; // message en retard : la copie est déjà finie
   $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
   $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
   $('#m-file').textContent = file;
@@ -839,6 +855,7 @@ function showModal(title) {
   $('#m-close').className = 'btn btn-primary';
   $('#m-close').onclick = closeModal;
   $('#m-cancel').hidden = true;
+  $('#m-cancel').textContent = 'Annuler';
 }
 
 function closeModal() { $('#modal').hidden = true; }
