@@ -182,6 +182,13 @@ select {
   display: none; place-items: center; color: #fff; font-size: 16px; font-weight: 700;
 }
 body.selecting .tile .pick { display: grid; }
+.tile .peek {
+  position: absolute; right: 10px; bottom: 10px; width: 34px; height: 34px; border-radius: 50%;
+  display: none; place-items: center; font-size: 16px; cursor: zoom-in;
+  background: rgba(255, 255, 255, .9); box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+}
+body.selecting .tile .peek { display: grid; }
+.tile .peek:hover { transform: scale(1.1); }
 .tile.picked .pick { background: var(--sage-deep); border-color: #fff; }
 .tile.picked .pick::before { content: "✓"; }
 .tile.picked { outline: 4px solid var(--sage); outline-offset: -4px; }
@@ -193,7 +200,8 @@ body.selecting .tile .pick { display: grid; }
   margin: 0 36px 18px; padding: 14px 18px; border-radius: var(--radius);
   background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-md);
 }
-.selbar-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
+.selbar-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.selbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .selbar-text strong { font-size: 17px; }
 .selbar-text .muted { font-size: 14px; }
 .btn:disabled { opacity: .45; cursor: default; box-shadow: none; }

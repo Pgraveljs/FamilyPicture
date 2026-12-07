@@ -109,7 +109,7 @@ function computeList() {
   if (state.view === 'duplicates' || state.view === 'groups') list = [];
   else if (state.view === 'album') {
     const album = albumByName(state.album);
-    list = album ? baseFiltered().filter((i) => !i.trashed && album.ids.has(i.id)) : [];
+    list = album ? baseFiltered().filter((i) => !i.trashed && album.ids.has(i.id) && (!state.favOnly || i.fav)) : [];
   }
   else if (state.view === 'trash') list = baseFiltered().filter((i) => i.trashed);
   else if (state.view === 'review') list = baseFiltered().filter((i) => !i.trashed && !i.date);
@@ -279,7 +279,7 @@ function renderHeader() {
   }
   if (state.view === 'duplicates') { title = 'Doublons'; subtitle = ''; }
   if (state.view === 'album') {
-    title = state.album;
+    title = state.favOnly ? `${state.album} · favoris` : state.album;
     subtitle = state.list.length ? `${countLabel(state.list)} · album : les photos restent à leur place` : 'Album vide';
   }
   if (state.view === 'groups') { title = 'Regroupements temporaires'; subtitle = ''; }
@@ -442,6 +442,7 @@ async function addToAlbumFlow() {
   if (!picked.length) return;
   const names = state.albums.map((a) => a.name);
   let error = '';
+  let value = '';
   for (;;) {
     const answer = await askName({
       title: `Ajouter ${countLabel(picked)} à un album`,
@@ -451,9 +452,11 @@ async function addToAlbumFlow() {
       label: names.length ? 'Ou dans un nouvel album :' : 'Nom de l’album',
       placeholder: 'Par exemple : Vacances Gaspésie 2026',
       ok: 'Ajouter',
+      value,
       error,
     });
     if (!answer) return;
+    value = answer.name;
     const res = await window.api.addToAlbum(answer.name, picked.map((i) => i.id));
     if (res?.error) { error = res.error; continue; }
     setAlbums(res.albums);
@@ -487,14 +490,16 @@ async function removeFromAlbumFlow() {
   stopPicking();
   renderSidebar();
   showMessage('Retirées de l’album ✓',
-    `${plural(res.removed, 'photo retirée', 'photos retirées')} de l’album « ${state.album} ». Elles restent dans vos photos, à leur place.`);
+    `${plural(res.removed, 'photo retirée', 'photos retirées')} de l’album « ${state.album} ». ${res.removed > 1 ? 'Elles restent' : 'Elle reste'} dans vos photos, à leur place.`);
 }
 
 async function renameAlbumFlow() {
   let error = '';
+  let value = state.album;
   for (;;) {
-    const answer = await askName({ title: 'Renommer l’album', label: 'Nouveau nom', value: state.album, ok: 'Renommer', error });
+    const answer = await askName({ title: 'Renommer l’album', label: 'Nouveau nom', value, ok: 'Renommer', error });
     if (!answer) return;
+    value = answer.name;
     const res = await window.api.renameAlbum(state.album, answer.name);
     if (res?.error) { error = res.error; continue; }
     setAlbums(res.albums);
@@ -526,17 +531,21 @@ function renderAlbumsNav() {
     nav.append(el('p', { class: 'side-hint' }, 'Pour créer un album : « ☑ Choisir des photos », puis « Ajouter à un album ».'));
     return;
   }
+  const live = new Set(state.items.filter((i) => !i.trashed).map((i) => i.id));
   for (const a of state.albums) {
+    let n = 0;
+    for (const id of a.ids) if (live.has(id)) n++;
     nav.append(el('button', {
       class: `nav-item album-item${state.view === 'album' && state.album === a.name ? ' active' : ''}`,
       title: a.name,
       onclick: () => openAlbum(a.name),
-    }, el('span', {}, a.name), el('em', {}, nf.format(albumItems(a).length))));
+    }, el('span', {}, a.name), el('em', {}, nf.format(n))));
   }
 }
 
 // ---------- Regroupements temporaires : copier pour exporter ----------
 let groupCopying = false;
+let groupDeleting = false;
 
 async function refreshGroups() {
   const res = await window.api.listGroups();
@@ -641,12 +650,15 @@ async function deleteGroupFlow(g) {
     'Attention : les photos seront effacées de votre regroupement temporaire, mais cela n’effacera pas les photos originales.',
     'Effacer le regroupement', true);
   if (!ok) return;
-  const res = await window.api.deleteGroup(g.name);
+  groupDeleting = true;
+  let res;
+  try { res = await window.api.deleteGroup(g.name); } catch (e) { res = { error: e.message || String(e) }; } finally { groupDeleting = false; }
+  closeModal();
   if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
   if (res?.error) { showMessage('Impossible d’effacer ce regroupement', res.error); return; }
   if (res.kept) {
     showMessage('Regroupement effacé en partie',
-      `${plural(res.deleted, 'copie effacée', 'copies effacées')}. ${plural(res.kept, 'fichier a été gardé', 'fichiers ont été gardés')} : ce ne sont pas des copies de vos photos (ajoutés à la main, ou photo d’origine supprimée). Le dossier reste ouvert à la vérification.`);
+      `${plural(res.deleted, 'copie effacée', 'copies effacées')}. ${plural(res.kept, 'fichier a été gardé', 'fichiers ont été gardés')} : ce ne sont pas des copies de vos photos (ajoutés à la main, ou photo d’origine supprimée). Le dossier est gardé pour que vous puissiez vérifier.`);
   }
   refreshGroups();
 }
@@ -663,8 +675,9 @@ $('#sel-done').onclick = async () => {
 };
 // Après le choix du dossier (autre disque, clé USB) : la copie commence.
 window.api.on('groups:start', ({ total }) => { if (groupCopying) startGroupProgress(total); });
+window.api.on('groups:deleting', () => { if (groupDeleting) showModal('Effacement des copies…'); });
 window.api.on('groups:progress', ({ done, total, file }) => {
-  if (!groupCopying) return; // message en retard : la copie est déjà finie
+  if (!groupCopying && !groupDeleting) return; // message en retard : la copie est déjà finie
   $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
   $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
   $('#m-file').textContent = file;
@@ -698,6 +711,12 @@ function fillSection(section) {
       onclick: (e) => (canPick() ? pickTile(start + i, e.shiftKey) : openViewer(start + i)),
     }, img);
     btn.append(el('span', { class: 'pick', 'aria-hidden': 'true' }));
+    // Pendant le choix, un clic coche la photo ; la loupe l'ouvre en grand (on peut aussi la cocher là).
+    btn.append(el('span', {
+      class: 'peek',
+      title: 'Voir en grand',
+      onclick: (e) => { e.stopPropagation(); openViewer(start + i); },
+    }, '🔍'));
     img.onload = () => img.classList.add('loaded');
     img.onerror = () => btn.classList.add('broken');
     if (it.type === 'video') btn.append(el('span', { class: 'badge' }, '▶ Vidéo'));

@@ -192,7 +192,10 @@ function registerIpc() {
     const dir = name ? groupDir(lib, name) : lastGroupDir;
     if (dir) { const err = await shell.openPath(dir); if (err) throw new Error(err); }
   });
-  safeHandle('groups:delete', (_e, name) => exclusive(() => deleteGroup(lib, name)));
+  safeHandle('groups:delete', (_e, name) => exclusive(() => {
+    send('groups:deleting');
+    return deleteGroup(lib, name, throttle((p) => send('groups:progress', p)));
+  }));
 }
 let lastGroupDir = null;
 

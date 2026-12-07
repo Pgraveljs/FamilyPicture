@@ -117,6 +117,7 @@ async function syncLibrary(lib, { onStart = () => {}, onProgress = () => {} } = 
     lib.remove(hash);
     report.retirees++;
   }
+  if (report.retirees) lib.pruneAlbums();
 
   if (report.ajoutees || report.retirees || report.deplacees || report.doublons) {
     await lib.save();

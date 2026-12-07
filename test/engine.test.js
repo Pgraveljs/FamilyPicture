@@ -391,6 +391,15 @@ test('album : une photo déplacée dans l’Explorateur reste dans son album', a
   assert.deepEqual(lib.albumList()[0].ids, [ids[0]]);
 });
 
+test('album : photo supprimée pour de bon (corbeille vidée) → retirée de l’album', async () => {
+  const ids = await threePhotos();
+  lib.addToAlbum('Été', ids);
+  await trashItem(lib, ids[0]);
+  assert.equal(lib.albumList()[0].ids.length, 3, 'dans la corbeille : encore dans l’album (on peut la remettre)');
+  await emptyTrash(lib);
+  assert.deepEqual(lib.albumList()[0].ids.sort(), ids.slice(1).sort());
+});
+
 // ---------- Regroupements temporaires (copies pour exporter) ----------
 test('regroupement temporaire : copies, originaux en place, complété sans double', async () => {
   const ids = await threePhotos();

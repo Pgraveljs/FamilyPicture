@@ -103,11 +103,15 @@ function groupDir(lib, name) {
  * Par prudence, on vérifie d'abord que chaque photo du dossier est bien la copie d'une photo de la bibliothèque ;
  * les autres fichiers (ajoutés à la main) sont gardés. Renvoie { deleted, kept }.
  */
-async function deleteGroup(lib, name) {
+async function deleteGroup(lib, name, onProgress = () => {}) {
   const dir = groupDir(lib, name);
   let deleted = 0;
   let kept = 0;
-  for await (const f of walk(dir)) {
+  const files = [];
+  for await (const f of walk(dir)) files.push(f);
+  let done = 0;
+  for (const f of files) {
+    onProgress({ done: done++, total: files.length, file: path.basename(f) });
     let hash = null;
     try { hash = await hashFile(f); } catch { /* illisible : gardé */ }
     if (hash && lib.has(hash) && lib.abs(lib.items[hash].path).toLowerCase() !== f.toLowerCase()) {
@@ -118,7 +122,8 @@ async function deleteGroup(lib, name) {
       kept++;
     }
   }
-  if (!kept) await fsp.rm(dir, { recursive: true, force: true });
+  // Dossier encore ouvert dans l'Explorateur : Windows refuse de le retirer ; il reste vide, sans gravité.
+  if (!kept) await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
   await lib.log({ action: 'regroupement temporaire effacé', dossier: name, effacees: deleted, gardees: kept });
   return { deleted, kept };
 }

@@ -243,6 +243,15 @@ class Library {
     this._saveAlbum(name);
   }
 
+  // Retire des albums les photos qui ne sont plus dans la bibliothèque (corbeille vidée, supprimées à la main).
+  pruneAlbums() {
+    for (const [name, a] of this.albums) {
+      let changed = false;
+      for (const id of a.ids) if (!this.has(id)) { a.ids.delete(id); changed = true; }
+      if (changed) this._saveAlbum(name);
+    }
+  }
+
   _saveAlbum(name) {
     const a = this.albums.get(name);
     if (!a) this.db.prepare('DELETE FROM albums WHERE name = ?').run(name);
