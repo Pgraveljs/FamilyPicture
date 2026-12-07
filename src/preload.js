@@ -18,11 +18,14 @@ contextBridge.exposeInMainWorld('api', {
   emptyTrash: () => ipcRenderer.invoke('trash:empty'),
   deleteDuplicates: () => ipcRenderer.invoke('duplicates:delete'),
   openFolder: (which) => ipcRenderer.invoke('folder:open', which),
+  listAlbums: () => ipcRenderer.invoke('albums:list'),
+  copyToAlbum: (ids, opts) => ipcRenderer.invoke('albums:copy', ids, opts),
+  openLastAlbum: () => ipcRenderer.invoke('albums:open'),
   on: (channel, fn) => {
     const allowed = [
       'classify:start', 'classify:progress', 'import:copying', 'import:progress',
       'sync:start', 'sync:progress', 'sync:end', 'library:changed', 'setup:copying',
-      'duplicates:start', 'duplicates:progress',
+      'duplicates:start', 'duplicates:progress', 'albums:start', 'albums:progress',
     ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },

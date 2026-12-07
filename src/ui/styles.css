@@ -175,6 +175,43 @@ select {
   border-radius: 50%; background: rgba(255, 255, 255, .85); color: var(--rose); font-size: 15px;
 }
 
+/* ---------- Choisir des photos (album) ---------- */
+.tile .pick {
+  position: absolute; left: 10px; top: 10px; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid #fff; background: rgba(30, 36, 33, .25); box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+  display: none; place-items: center; color: #fff; font-size: 16px; font-weight: 700;
+}
+body.selecting .tile .pick { display: grid; }
+.tile.picked .pick { background: var(--sage-deep); border-color: #fff; }
+.tile.picked .pick::before { content: "✓"; }
+.tile.picked { outline: 4px solid var(--sage); outline-offset: -4px; }
+.tile.picked img { transform: scale(.92); border-radius: 10px; }
+.tile.picked:hover img { transform: scale(.92); }
+.pick-month { margin-left: 14px; font-size: 14px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: 0; }
+.selbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 36px 18px; padding: 14px 18px; border-radius: var(--radius);
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-md);
+}
+.selbar-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
+.selbar-text strong { font-size: 17px; }
+.selbar-text .muted { font-size: 14px; }
+.btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.viewer-actions #v-pick.on { background: var(--sage); }
+.album-box { max-width: 560px; }
+.album-name { display: flex; flex-direction: column; gap: 8px; font-weight: 600; margin: 18px 0 6px; }
+.album-name input {
+  font: inherit; font-weight: 400; padding: 12px 16px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: #fff; color: var(--text);
+}
+.album-name input:focus { outline: 2px solid var(--sage); outline-offset: 1px; }
+.album-actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 10px; }
+.album-actions .btn-link { text-align: center; }
+.summary li.path { color: var(--muted); font-size: 13px; word-break: break-all; }
+[data-theme="tricot"] .tile.picked { outline-color: #f7b9c9; }
+[data-theme="tricot"] .tile.picked .pick { background: var(--sage-deep); }
+[data-theme="tricot"] .selbar { border: 2px dashed #f2b8c6; border-radius: 22px; background: #fff8fb; }
+
 .empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 40px; }
 .empty h3 { color: var(--text); font-family: var(--serif); font-weight: 500; font-size: 30px; margin: 0 0 10px; font-variation-settings: "SOFT" 100; }
 .empty p { max-width: 460px; line-height: 1.6; margin: 0 auto 22px; }

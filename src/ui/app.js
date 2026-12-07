@@ -22,6 +22,9 @@ const state = {
   list: [],         // éléments affichés, dans l'ordre
   viewerIndex: -1,
   dirty: false,
+  selecting: false,     // mode « choisir des photos » (pour un album)
+  selected: new Set(),  // empreintes choisies : gardées en changeant d'année ou de mois (un voyage peut chevaucher deux mois)
+  lastPick: -1,         // dernière photo cliquée, pour Maj + clic
 };
 
 // ---------- Outils ----------
@@ -233,8 +236,11 @@ function renderGrid({ keepScroll = false } = {}) {
       : `${MONTHS[+g.key.slice(5, 7) - 1]} ${g.key.slice(0, 4)}`;
     const tiles = el('div', { class: 'tiles' });
     tiles.style.minHeight = `${Math.ceil(g.items.length / cols) * cell}px`;
+    const pickAll = canPick()
+      ? el('button', { class: 'btn btn-link pick-month', onclick: () => pickGroup(g.items) }, groupPickLabel(g.items))
+      : null;
     const section = el('section', { class: 'month-section' },
-      el('h3', {}, label, el('span', {}, countLabel(g.items))), tiles);
+      el('h3', {}, label, el('span', {}, countLabel(g.items)), pickAll), tiles);
     section._group = g;
     grid.append(section);
     observer.observe(section);
@@ -266,7 +272,161 @@ function renderHeader() {
   if (state.view === 'trash' && state.list.length) {
     actions.append(el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'));
   }
+  if (pickableView() && state.list.length && !state.selecting) {
+    actions.append(el('button', { class: 'btn btn-soft', onclick: startPicking }, '☑ Choisir des photos pour un album'));
+  }
+  renderSelbar();
 }
+
+// ---------- Choisir des photos (album) ----------
+const pickableView = () => state.view === 'all' || state.view === 'review';
+const canPick = () => state.selecting && pickableView();
+const pickedItems = () => state.items.filter((i) => state.selected.has(i.id) && !i.trashed);
+const groupPickLabel = (items) => (items.every((i) => state.selected.has(i.id)) ? 'Tout retirer' : 'Tout choisir');
+
+function startPicking() {
+  state.selecting = true;
+  document.body.classList.add('selecting');
+  renderGrid({ keepScroll: true });
+}
+
+function stopPicking() {
+  state.selecting = false;
+  state.selected.clear();
+  state.lastPick = -1;
+  document.body.classList.remove('selecting');
+  renderGrid({ keepScroll: true });
+}
+
+function setPicked(it, on) {
+  if (on) state.selected.add(it.id); else state.selected.delete(it.id);
+  document.querySelector(`.tile[data-id="${it.id}"]`)?.classList.toggle('picked', on);
+}
+
+function afterPick() {
+  for (const section of document.querySelectorAll('.month-section')) {
+    const btn = section.querySelector('.pick-month');
+    if (btn) btn.textContent = groupPickLabel(section._group.items);
+  }
+  renderSelbar();
+}
+
+// Clic : choisit ou retire la photo. Maj + clic : toute la série depuis la photo cliquée avant.
+function pickTile(index, range) {
+  const it = state.list[index];
+  if (!it) return;
+  if (range && state.lastPick >= 0 && state.lastPick < state.list.length) {
+    const on = state.selected.has(state.list[state.lastPick].id);
+    const [a, b] = state.lastPick < index ? [state.lastPick, index] : [index, state.lastPick];
+    for (let i = a; i <= b; i++) setPicked(state.list[i], on);
+  } else {
+    setPicked(it, !state.selected.has(it.id));
+  }
+  state.lastPick = index;
+  afterPick();
+}
+
+function pickGroup(items) {
+  const on = !items.every((i) => state.selected.has(i.id));
+  for (const it of items) setPicked(it, on);
+  afterPick();
+}
+
+function renderSelbar() {
+  const show = canPick();
+  $('#selbar').hidden = !show;
+  if (!show) return;
+  const picked = pickedItems();
+  const n = picked.length;
+  $('#sel-count').textContent = n ? `${countLabel(picked)} ${n > 1 ? 'choisies' : 'choisie'}` : 'Aucune photo choisie';
+  $('#sel-hint').textContent = n
+    ? 'Vous pouvez changer d’année ou de mois : vos choix sont gardés.'
+    : 'Cliquez sur les photos à copier. Astuce : Maj + clic choisit toute une série.';
+  $('#sel-copy').disabled = !n;
+  $('#sel-clear').hidden = !n;
+}
+
+async function copyToAlbumFlow() {
+  const picked = pickedItems();
+  if (!picked.length) return;
+  const ids = picked.map((i) => i.id);
+  const names = await window.api.listAlbums();
+  const known = Array.isArray(names) ? names : [];
+  $('#album-list').replaceChildren(...known.map((n) => el('option', { value: n })));
+  $('#album-title').textContent = `Copier ${countLabel(picked)} dans un album`;
+  $('#album-note').textContent = known.length
+    ? 'Pour compléter un album existant, reprenez son nom : les photos déjà dedans ne sont pas recopiées.'
+    : 'L’album sera un dossier dans « 📚 Albums », à côté de vos photos.';
+  $('#album-error').hidden = true;
+  $('#album').hidden = false;
+  const input = $('#album-input');
+  input.focus();
+  input.select();
+
+  const fail = (msg) => {
+    $('#modal').hidden = true;
+    $('#album').hidden = false;
+    $('#album-error').textContent = msg;
+    $('#album-error').hidden = false;
+  };
+  const run = async (opts) => {
+    $('#album-error').hidden = true;
+    $('#album').hidden = true;
+    const res = await window.api.copyToAlbum(ids, opts);
+    if (res?.canceled) { $('#album').hidden = false; return; }
+    if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+    if (res?.error) { fail(res.error); return; }
+    showAlbumResult(res);
+  };
+  $('#album-form').onsubmit = (e) => {
+    e.preventDefault();
+    if (!input.value.trim()) { fail('Donnez un nom à l’album, par exemple « Vacances Gaspésie 2026 ».'); input.focus(); return; }
+    run({ name: input.value });
+  };
+  $('#album-choose').onclick = () => run({ choose: true, name: input.value });
+  $('#album-cancel').onclick = () => { $('#album').hidden = true; };
+}
+
+function showAlbumResult(r) {
+  const folder = r.dir.split(/[\\/]/).filter(Boolean).pop();
+  showMessage(r.errors.length ? 'Copie terminée, avec des erreurs' : 'Album prêt ✓', '');
+  const ul = $('#m-summary');
+  ul.replaceChildren();
+  const line = (txt, cls) => ul.append(el('li', cls ? { class: cls } : {}, txt));
+  if (r.copied) line(`✅ ${plural(r.copied, 'photo copiée', 'photos copiées')} dans « ${folder} »`);
+  if (r.same) line(`↪ ${plural(r.same, 'photo était', 'photos étaient')} déjà dans cet album`);
+  if (r.errors.length) line(`❗ ${plural(r.errors.length, 'photo n’a pas pu être copiée', 'photos n’ont pas pu être copiées')} :`);
+  for (const e of r.errors.slice(0, 5)) line(`${e.file} : ${e.message}`, 'err');
+  if (r.errors.length > 5) line(`… et ${r.errors.length - 5} autres`, 'err');
+  line(r.dir, 'path');
+  $('#m-close').textContent = 'Ouvrir l’album';
+  $('#m-close').onclick = () => { closeModal(); window.api.openLastAlbum(); };
+  $('#m-cancel').textContent = 'Fermer';
+  $('#m-cancel').hidden = false;
+  $('#m-cancel').onclick = closeModal;
+  if (!r.errors.length) stopPicking(); // en cas d'erreur, on garde le choix pour réessayer
+}
+
+$('#sel-copy').onclick = copyToAlbumFlow;
+$('#sel-clear').onclick = () => { state.selected.clear(); state.lastPick = -1; renderGrid({ keepScroll: true }); };
+$('#sel-done').onclick = async () => {
+  const n = pickedItems().length;
+  if (n && !(await confirmDialog('Arrêter de choisir ?',
+    `Vos ${plural(n, 'photo choisie', 'photos choisies')} ne seront plus cochées. Rien n’est copié ni supprimé.`, 'Arrêter'))) return;
+  stopPicking();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#album').hidden) { $('#album').hidden = true; }
+});
+window.api.on('albums:start', ({ total }) => {
+  showModal('Copie dans l’album…');
+  $('#m-count').textContent = `0 sur ${nf.format(total)}`;
+});
+window.api.on('albums:progress', ({ done, total, file }) => {
+  $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+  $('#m-file').textContent = file;
+});
 
 function duplicatesPanel() {
   const { count, bytes } = state.dups;
@@ -289,7 +449,13 @@ function fillSection(section) {
   const frag = document.createDocumentFragment();
   items.forEach((it, i) => {
     const img = el('img', { loading: 'lazy', decoding: 'async', draggable: 'false', alt: '', src: `fp://thumb/${it.id}` });
-    const btn = el('button', { class: 'tile', 'data-id': it.id, title: it.name, onclick: () => openViewer(start + i) }, img);
+    const btn = el('button', {
+      class: state.selected.has(it.id) ? 'tile picked' : 'tile',
+      'data-id': it.id,
+      title: it.name,
+      onclick: (e) => (canPick() ? pickTile(start + i, e.shiftKey) : openViewer(start + i)),
+    }, img);
+    btn.append(el('span', { class: 'pick', 'aria-hidden': 'true' }));
     img.onload = () => img.classList.add('loaded');
     img.onerror = () => btn.classList.add('broken');
     if (it.type === 'video') btn.append(el('span', { class: 'badge' }, '▶ Vidéo'));
@@ -363,6 +529,10 @@ function showCurrent() {
     : 'Date inconnue';
   $('#v-meta').textContent = [it.device, it.name, `${state.viewerIndex + 1} / ${state.list.length}`]
     .filter(Boolean).join('  ·  ');
+  const picked = state.selected.has(it.id);
+  $('#v-pick').hidden = !canPick() || !!it.trashed;
+  $('#v-pick').textContent = picked ? '☑ Choisie' : '☐ Choisir';
+  $('#v-pick').classList.toggle('on', picked);
   $('#v-fav').textContent = it.fav ? '♥ Favori' : '♡ Favori';
   $('#v-fav').classList.toggle('on', it.fav);
   // Dans la corbeille : seulement « Remettre dans mes photos ».
@@ -603,6 +773,15 @@ $('#v-close').onclick = closeViewer;
 $('#v-prev').onclick = () => move(-1);
 $('#v-next').onclick = () => move(1);
 $('#v-fav').onclick = toggleFavorite;
+function togglePickCurrent() {
+  const it = state.list[state.viewerIndex];
+  if (!it || !canPick()) return;
+  setPicked(it, !state.selected.has(it.id));
+  state.lastPick = state.viewerIndex;
+  afterPick();
+  showCurrent();
+}
+$('#v-pick').onclick = togglePickCurrent;
 $('#v-show').onclick = () => window.api.showInFolder(state.list[state.viewerIndex]?.id);
 
 document.addEventListener('keydown', (e) => {
@@ -617,6 +796,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') move(-1);
   else if (e.key === 'ArrowRight') move(1);
   else if (e.key.toLowerCase() === 'f' && it && !it.trashed) toggleFavorite();
+  else if (e.key === ' ' && canPick()) { e.preventDefault(); togglePickCurrent(); }
   else if (e.key === 'Delete' && it && !it.trashed) trashCurrent();
 });
 

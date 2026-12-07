@@ -7,6 +7,7 @@ const { classifyInbox, setDate, exiftool } = require('./engine/classify');
 const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
 const { trashItem, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
+const { albumName, listAlbums, checkDestination, copyToFolder } = require('./engine/albums');
 const { createHandler } = require('./media-server');
 
 // Une seule fenêtre de l'app à la fois : deux copies écriraient l'index en même temps.
@@ -146,7 +147,40 @@ function registerIpc() {
     if (err) throw new Error(err);
   });
   safeHandle('folder:open', (_e, which) => shell.openPath(lib.paths[which] || lib.root));
+
+  // Albums : copie des photos choisies dans « Albums\<nom> », ou dans un dossier choisi (autre disque, clé USB…).
+  safeHandle('albums:list', () => listAlbums(lib));
+  safeHandle('albums:copy', async (_e, ids, { name, choose } = {}) => {
+    let dir;
+    if (choose) {
+      const res = await dialog.showOpenDialog(win, {
+        title: 'Où copier les photos choisies ?',
+        buttonLabel: 'Copier ici',
+        defaultPath: lastAlbumDir || app.getPath('desktop'),
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (res.canceled || !res.filePaths[0]) return { canceled: true };
+      dir = path.resolve(res.filePaths[0]);
+      // Un nom d'album tapé : on crée son dossier à l'endroit choisi (E:\Vacances Gaspésie).
+      const clean = albumName(name);
+      if (clean && path.basename(dir).toLowerCase() !== clean.toLowerCase()) dir = path.join(dir, clean);
+      const problem = checkDestination(lib, dir);
+      if (problem) throw new Error(problem);
+    } else {
+      const clean = albumName(name);
+      if (!clean) throw new Error('Donnez un nom à l’album.');
+      dir = path.join(lib.paths.albums, clean);
+    }
+    return exclusive(async () => {
+      send('albums:start', { total: ids.length });
+      const report = await copyToFolder(lib, ids, dir, throttle((p) => send('albums:progress', p)));
+      lastAlbumDir = dir;
+      return report;
+    });
+  });
+  safeHandle('albums:open', () => lastAlbumDir && shell.openPath(lastAlbumDir));
 }
+let lastAlbumDir = null;
 
 async function createWindow() {
   win = new BrowserWindow({

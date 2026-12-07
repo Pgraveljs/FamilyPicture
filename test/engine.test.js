@@ -11,6 +11,7 @@ const { syncLibrary } = require('../src/engine/sync');
 const { importPaths } = require('../src/engine/import');
 const { trashItem, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
 const { fromFileName } = require('../src/engine/dates');
+const { albumName, listAlbums, checkDestination, copyToFolder } = require('../src/engine/albums');
 
 // Petite image JPEG valide (1×1) ; chaque date EXIF écrite la rend unique.
 const JPEG = Buffer.from(
@@ -344,4 +345,38 @@ test('import : deux dossiers « Photos » avec un IMG_0001.JPG différent → le
   assert.equal(r.same, 1);
   const s = await classifyInbox(lib);
   assert.equal(s.classes, 2, 'les deux IMG_0001 sont rangées');
+});
+
+// ---------- Albums ----------
+test('album : copie des photos choisies, originaux en place, complété sans double', async () => {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2026:07:01 10:00:00' });
+  await photo(inbox('b.jpg'), { DateTimeOriginal: '2026:07:02 10:00:00' });
+  await photo(inbox('c.jpg'), { DateTimeOriginal: '2026:08:03 10:00:00' });
+  await classifyInbox(lib);
+  const ids = Object.keys(lib.items);
+  const dir = path.join(lib.paths.albums, albumName('Vacances : Gaspésie / 2026'));
+  assert.equal(path.basename(dir), 'Vacances - Gaspésie - 2026');
+
+  let r = await copyToFolder(lib, ids.slice(0, 2), dir);
+  assert.deepEqual([r.copied, r.same, r.errors.length], [2, 0, 0]);
+  r = await copyToFolder(lib, ids, dir); // on complète l'album plus tard
+  assert.deepEqual([r.copied, r.same], [1, 2]);
+  assert.equal(filesIn(dir).length, 3);
+  for (const rec of Object.values(lib.items)) assert.ok(fs.existsSync(lib.abs(rec.path)), 'original toujours là');
+  assert.deepEqual(await listAlbums(lib), ['Vacances - Gaspésie - 2026']);
+
+  // L'album ne gêne pas la synchronisation : rien d'ajouté, aucun doublon.
+  const s = await syncLibrary(lib);
+  assert.deepEqual([s.ajoutees, s.doublons], [0, 0]);
+  assert.equal(Object.keys(lib.items).length, 3);
+});
+
+test('album : destinations refusées dans les dossiers rangés', () => {
+  assert.ok(checkDestination(lib, path.join(lib.root, '2026')));
+  assert.ok(checkDestination(lib, lib.paths.inbox));
+  assert.ok(checkDestination(lib, lib.root));
+  assert.equal(checkDestination(lib, path.join(lib.paths.albums, 'Noël')), null);
+  assert.equal(checkDestination(lib, path.join(tmp, 'Clé USB', 'Vacances')), null);
+  assert.equal(albumName('  ...  '), '');
+  assert.equal(albumName('CON'), 'CON (album)');
 });

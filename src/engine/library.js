@@ -12,6 +12,7 @@ const FOLDERS = {
   data: '.photos-de-famille',
   other: '🗂️ Autres fichiers', // créé seulement si besoin
   trash: '🗑️ Corbeille', // créé seulement si besoin
+  albums: '📚 Albums', // copies de photos choisies (projets d'album) ; créé seulement si besoin
 };
 const CREATED_AT_OPEN = ['inbox', 'review', 'duplicates', 'data'];
 
