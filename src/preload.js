@@ -18,11 +18,19 @@ contextBridge.exposeInMainWorld('api', {
   emptyTrash: () => ipcRenderer.invoke('trash:empty'),
   deleteDuplicates: () => ipcRenderer.invoke('duplicates:delete'),
   openFolder: (which) => ipcRenderer.invoke('folder:open', which),
+  addToAlbum: (name, ids) => ipcRenderer.invoke('albums:add', name, ids),
+  removeFromAlbum: (name, ids) => ipcRenderer.invoke('albums:remove', name, ids),
+  renameAlbum: (name, newName) => ipcRenderer.invoke('albums:rename', name, newName),
+  deleteAlbum: (name) => ipcRenderer.invoke('albums:delete', name),
+  listGroups: () => ipcRenderer.invoke('groups:list'),
+  copyToGroup: (ids, opts) => ipcRenderer.invoke('groups:copy', ids, opts),
+  openGroup: (name) => ipcRenderer.invoke('groups:open', name),
+  deleteGroup: (name) => ipcRenderer.invoke('groups:delete', name),
   on: (channel, fn) => {
     const allowed = [
       'classify:start', 'classify:progress', 'import:copying', 'import:progress',
       'sync:start', 'sync:progress', 'sync:end', 'library:changed', 'setup:copying',
-      'duplicates:start', 'duplicates:progress',
+      'duplicates:start', 'duplicates:progress', 'groups:start', 'groups:progress', 'groups:deleting',
     ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },

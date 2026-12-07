@@ -81,6 +81,7 @@ async function removeEmptyDirs(dir, keep) {
 async function emptyTrash(lib) {
   const stats = await folderStats(lib.paths.trash);
   for (const [h, r] of Object.entries(lib.items)) if (r.trashed) lib.remove(h);
+  lib.pruneAlbums();
   await lib.save();
   for await (const f of walk(lib.paths.trash)) await fsp.unlink(f).catch(() => {});
   await removeEmptyDirs(lib.paths.trash, lib.paths.trash);

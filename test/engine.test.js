@@ -11,6 +11,7 @@ const { syncLibrary } = require('../src/engine/sync');
 const { importPaths } = require('../src/engine/import');
 const { trashItem, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
 const { fromFileName } = require('../src/engine/dates');
+const { groupName, listGroups, checkDestination, copyToFolder, deleteGroup } = require('../src/engine/regroupements');
 
 // Petite image JPEG valide (1×1) ; chaque date EXIF écrite la rend unique.
 const JPEG = Buffer.from(
@@ -344,4 +345,107 @@ test('import : deux dossiers « Photos » avec un IMG_0001.JPG différent → le
   assert.equal(r.same, 1);
   const s = await classifyInbox(lib);
   assert.equal(s.classes, 2, 'les deux IMG_0001 sont rangées');
+});
+
+// ---------- Albums (sans copie) ----------
+async function threePhotos() {
+  await photo(inbox('a.jpg'), { DateTimeOriginal: '2026:07:01 10:00:00' });
+  await photo(inbox('b.jpg'), { DateTimeOriginal: '2026:07:02 10:00:00' });
+  await photo(inbox('c.jpg'), { DateTimeOriginal: '2026:08:03 10:00:00' });
+  await classifyInbox(lib);
+  return Object.keys(lib.items);
+}
+
+test('album : regroupe sans copier ni déplacer, gardé à la réouverture', async () => {
+  const ids = await threePhotos();
+  const before = filesIn(lib.root).sort();
+  let r = lib.addToAlbum('  Vacances   Gaspésie ', ids.slice(0, 2));
+  assert.deepEqual(r, { name: 'Vacances Gaspésie', added: 2 });
+  r = lib.addToAlbum('vacances gaspésie', ids); // même album, majuscules différentes ; pas de double
+  assert.deepEqual(r, { name: 'Vacances Gaspésie', added: 1 });
+  lib.addToAlbum('Noël', [ids[0]]);
+  assert.deepEqual(filesIn(lib.root).sort(), before, 'aucun fichier copié ni déplacé');
+
+  assert.equal(lib.removeFromAlbum('Vacances Gaspésie', [ids[2]]), 1);
+  assert.equal(lib.renameAlbum('Noël', 'Noël 2026'), 'Noël 2026');
+  assert.throws(() => lib.renameAlbum('Noël 2026', 'VACANCES GASPÉSIE'), /existe déjà/);
+  assert.throws(() => lib.addToAlbum('   ', ids), /nom/);
+
+  lib.close();
+  lib = await new Library(lib.root).open();
+  assert.deepEqual(lib.albumList().map((a) => [a.name, a.ids.length]), [['Noël 2026', 1], ['Vacances Gaspésie', 2]]);
+
+  lib.deleteAlbum('Noël 2026');
+  assert.deepEqual(lib.albumList().map((a) => a.name), ['Vacances Gaspésie']);
+  assert.ok(fs.existsSync(lib.abs(lib.items[ids[0]].path)), 'la photo reste après suppression de l’album');
+});
+
+test('album : une photo déplacée dans l’Explorateur reste dans son album', async () => {
+  const ids = await threePhotos();
+  lib.addToAlbum('Été', [ids[0]]);
+  const old = lib.abs(lib.items[ids[0]].path);
+  const moved = path.join(lib.root, '2026', '2026-07 Juillet', 'renommée.jpg');
+  fs.renameSync(old, moved);
+  await syncLibrary(lib);
+  assert.equal(lib.items[ids[0]].path, path.relative(lib.root, moved));
+  assert.deepEqual(lib.albumList()[0].ids, [ids[0]]);
+});
+
+test('album : photo supprimée pour de bon (corbeille vidée) → retirée de l’album', async () => {
+  const ids = await threePhotos();
+  lib.addToAlbum('Été', ids);
+  await trashItem(lib, ids[0]);
+  assert.equal(lib.albumList()[0].ids.length, 3, 'dans la corbeille : encore dans l’album (on peut la remettre)');
+  await emptyTrash(lib);
+  assert.deepEqual(lib.albumList()[0].ids.sort(), ids.slice(1).sort());
+});
+
+// ---------- Regroupements temporaires (copies pour exporter) ----------
+test('regroupement temporaire : copies, originaux en place, complété sans double', async () => {
+  const ids = await threePhotos();
+  const dir = path.join(lib.paths.exports, groupName('Vacances : Gaspésie / 2026'));
+  assert.equal(path.basename(dir), 'Vacances - Gaspésie - 2026');
+
+  fs.chmodSync(lib.abs(lib.items[ids[0]].path), 0o444); // original en lecture seule (disque externe, Amazon)
+  let r = await copyToFolder(lib, ids.slice(0, 2), dir);
+  assert.deepEqual([r.copied, r.same, r.errors.length], [2, 0, 0]);
+  r = await copyToFolder(lib, ids, dir); // on complète plus tard
+  assert.deepEqual([r.copied, r.same], [1, 2]);
+  assert.equal(filesIn(dir).length, 3);
+  for (const f of filesIn(dir)) fs.accessSync(path.join(dir, f), fs.constants.W_OK); // copies modifiables
+  const groups = await listGroups(lib);
+  assert.deepEqual(groups.map((g) => [g.name, g.count]), [['Vacances - Gaspésie - 2026', 3]]);
+
+  // Les copies ne gênent pas la synchronisation : rien d'ajouté, aucun doublon.
+  const s = await syncLibrary(lib);
+  assert.deepEqual([s.ajoutees, s.doublons], [0, 0]);
+  assert.equal(Object.keys(lib.items).length, 3);
+});
+
+test('regroupement temporaire effacé : copies effacées, originaux intacts, fichier étranger gardé', async () => {
+  const ids = await threePhotos();
+  const dir = path.join(lib.paths.exports, 'Imprimeur');
+  await copyToFolder(lib, ids, dir);
+  fs.writeFileSync(path.join(dir, 'note.txt'), 'à garder');
+  let r = await deleteGroup(lib, 'Imprimeur');
+  assert.deepEqual(r, { deleted: 3, kept: 1 });
+  for (const rec of Object.values(lib.items)) assert.ok(fs.existsSync(lib.abs(rec.path)), 'original toujours là');
+  assert.ok(fs.existsSync(path.join(dir, 'note.txt')));
+
+  fs.unlinkSync(path.join(dir, 'note.txt'));
+  r = await deleteGroup(lib, 'Imprimeur');
+  assert.deepEqual(r, { deleted: 0, kept: 0 });
+  assert.ok(!fs.existsSync(dir), 'dossier retiré');
+  await assert.rejects(deleteGroup(lib, '..'), /introuvable/);
+  await assert.rejects(deleteGroup(lib, ''), /introuvable/);
+});
+
+test('regroupement temporaire : destinations refusées dans les dossiers rangés', () => {
+  assert.ok(checkDestination(lib, path.join(lib.root, '2026')));
+  assert.ok(checkDestination(lib, lib.paths.inbox));
+  assert.ok(checkDestination(lib, lib.root));
+  assert.equal(checkDestination(lib, path.join(lib.paths.exports, 'Noël')), null);
+  assert.equal(checkDestination(lib, path.join(tmp, 'Clé USB', 'Vacances')), null);
+  assert.equal(groupName('  ...  '), '');
+  assert.equal(groupName('CON'), 'CON (regroupement)');
 });

@@ -12,6 +12,7 @@ const FOLDERS = {
   data: '.photos-de-famille',
   other: '🗂️ Autres fichiers', // créé seulement si besoin
   trash: '🗑️ Corbeille', // créé seulement si besoin
+  exports: '📤 Regroupements temporaires', // copies de photos choisies, pour les exporter ; créé seulement si besoin
 };
 const CREATED_AT_OPEN = ['inbox', 'review', 'duplicates', 'data'];
 
@@ -50,6 +51,8 @@ class Library {
     this.legacyIndex = path.join(this.paths.data, 'index.json'); // ancien format (avant SQLite)
     this.journalFile = path.join(this.paths.data, 'journal.jsonl');
     this.items = Object.create(null); // empreinte -> { path (relatif), type, date, make, model, favorite, trashed }
+    // Albums : des regroupements par thème, sans copie ni déplacement. nom -> { created, ids: Set d'empreintes }
+    this.albums = new Map();
     this.recovered = null; // null | 'backup' | 'rebuild' : l'index a dû être réparé à l'ouverture
     this.db = null;
     this._dirty = new Set();
@@ -72,6 +75,15 @@ class Library {
     this.db = await this._openDatabase();
     for (const row of this.db.prepare('SELECT hash, data FROM items').iterate()) {
       this.items[row.hash] = this._track(row.hash, JSON.parse(row.data));
+    }
+    for (const row of this.db.prepare('SELECT name, data FROM albums').iterate()) {
+      const a = JSON.parse(row.data);
+      this.albums.set(row.name, { created: a.created, ids: new Set(a.ids) });
+    }
+    // Ancien nom du dossier des copies (version précédente).
+    const oldExports = path.join(this.root, '📚 Albums');
+    if ((await exists(oldExports)) && !(await exists(this.paths.exports))) {
+      await fsp.rename(oldExports, this.paths.exports).catch(() => {});
     }
     // Seulement à la création de la base : une bibliothèque vidée ne doit pas ressusciter l'ancien index.
     if (isNew) await this._migrateLegacyIndex();
@@ -172,6 +184,80 @@ class Library {
     this._schedule();
   }
 
+  // ---------- Albums (regroupements sans copie) ----------
+  // Les photos restent où elles sont : un album n'est qu'une liste d'empreintes dans l'index.
+  // Une photo déplacée ou renommée garde son empreinte, donc reste dans ses albums.
+
+  albumList() {
+    return [...this.albums].map(([name, a]) => ({ name, created: a.created, ids: [...a.ids] }))
+      .sort((x, y) => x.name.localeCompare(y.name, 'fr', { sensitivity: 'base' }));
+  }
+
+  // Nom existant, sans tenir compte des majuscules : « vacances » retrouve « Vacances ».
+  findAlbum(name) {
+    const key = cleanAlbumName(name).toLowerCase();
+    for (const n of this.albums.keys()) if (n.toLowerCase() === key) return n;
+    return null;
+  }
+
+  // Ajoute des photos à un album (créé s'il n'existe pas). Renvoie { name, added }.
+  addToAlbum(name, ids) {
+    const clean = cleanAlbumName(name);
+    if (!clean) throw new Error('Donnez un nom à l’album.');
+    const existing = this.findAlbum(clean);
+    const key = existing || clean;
+    if (!existing) this.albums.set(key, { created: new Date().toISOString(), ids: new Set() });
+    const album = this.albums.get(key);
+    let added = 0;
+    for (const id of ids) if (this.has(id) && !album.ids.has(id)) { album.ids.add(id); added++; }
+    this._saveAlbum(key);
+    return { name: key, added };
+  }
+
+  removeFromAlbum(name, ids) {
+    const album = this.albums.get(name);
+    if (!album) return 0;
+    let removed = 0;
+    for (const id of ids) if (album.ids.delete(id)) removed++;
+    this._saveAlbum(name);
+    return removed;
+  }
+
+  renameAlbum(name, newName) {
+    const clean = cleanAlbumName(newName);
+    if (!clean) throw new Error('Donnez un nom à l’album.');
+    if (!this.albums.has(name)) throw new Error('Cet album n’existe plus.');
+    const other = this.findAlbum(clean);
+    if (other && other !== name) throw new Error(`Un album « ${other} » existe déjà.`);
+    const album = this.albums.get(name);
+    this.albums.delete(name);
+    this.albums.set(clean, album);
+    this._saveAlbum(name);
+    this._saveAlbum(clean);
+    return clean;
+  }
+
+  // Supprime l'album seulement : les photos ne sont pas touchées.
+  deleteAlbum(name) {
+    this.albums.delete(name);
+    this._saveAlbum(name);
+  }
+
+  // Retire des albums les photos qui ne sont plus dans la bibliothèque (corbeille vidée, supprimées à la main).
+  pruneAlbums() {
+    for (const [name, a] of this.albums) {
+      let changed = false;
+      for (const id of a.ids) if (!this.has(id)) { a.ids.delete(id); changed = true; }
+      if (changed) this._saveAlbum(name);
+    }
+  }
+
+  _saveAlbum(name) {
+    const a = this.albums.get(name);
+    if (!a) this.db.prepare('DELETE FROM albums WHERE name = ?').run(name);
+    else this.db.prepare('INSERT OR REPLACE INTO albums (name, data) VALUES (?, ?)').run(name, JSON.stringify({ created: a.created, ids: [...a.ids] }));
+  }
+
   // Enregistre tout de suite ce qui est en attente.
   async save() { this._flush(); }
 
@@ -231,6 +317,7 @@ function openDb(file) {
     // WAL : écritures rapides et sûres en cas de coupure ; NORMAL suffit (la synchronisation rattrape le reste).
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
     db.exec('CREATE TABLE IF NOT EXISTS items (hash TEXT PRIMARY KEY, data TEXT NOT NULL)');
+    db.exec('CREATE TABLE IF NOT EXISTS albums (name TEXT PRIMARY KEY, data TEXT NOT NULL)');
     return db;
   } catch (e) {
     db.close(); // sinon le fichier reste verrouillé et ne peut pas être mis de côté
@@ -250,6 +337,11 @@ function tryOpenDb(file) {
     try { db?.close(); } catch { /* déjà fermée par openDb */ }
     return null;
   }
+}
+
+// Nom d'album : espaces nettoyés, longueur raisonnable.
+function cleanAlbumName(name) {
+  return String(name || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 }
 
 async function readIndex(file) {

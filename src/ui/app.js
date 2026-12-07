@@ -9,7 +9,10 @@ const dayFmt = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric
 
 const state = {
   items: [],
-  view: 'all',      // all | review | trash | duplicates
+  view: 'all',      // all | review | trash | duplicates | album | groups
+  album: null,      // nom de l'album affiché
+  albums: [],       // [{ name, ids: Set }] : regroupements sans copie
+  groups: [],       // regroupements temporaires (copies pour exporter)
   favOnly: false,   // ♥ Favoris seulement (combinable avec année/mois)
   year: null,
   month: null,      // 1..12
@@ -22,6 +25,9 @@ const state = {
   list: [],         // éléments affichés, dans l'ordre
   viewerIndex: -1,
   dirty: false,
+  selecting: false,     // mode « choisir des photos » (pour un album)
+  selected: new Set(),  // empreintes choisies : gardées en changeant d'année ou de mois (un voyage peut chevaucher deux mois)
+  lastPick: -1,         // dernière photo cliquée, pour Maj + clic
 };
 
 // ---------- Outils ----------
@@ -100,7 +106,11 @@ function datedFiltered() {
 
 function computeList() {
   let list;
-  if (state.view === 'duplicates') list = [];
+  if (state.view === 'duplicates' || state.view === 'groups') list = [];
+  else if (state.view === 'album') {
+    const album = albumByName(state.album);
+    list = album ? baseFiltered().filter((i) => !i.trashed && album.ids.has(i.id) && (!state.favOnly || i.fav)) : [];
+  }
   else if (state.view === 'trash') list = baseFiltered().filter((i) => i.trashed);
   else if (state.view === 'review') list = baseFiltered().filter((i) => !i.trashed && !i.date);
   else {
@@ -128,6 +138,7 @@ function renderSidebar() {
   const activeNav = state.view !== 'all' ? state.view : (state.year ? null : (state.favOnly ? 'favorites' : 'all'));
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === activeNav));
   $('#f-fav').checked = state.favOnly;
+  renderAlbumsNav();
   const n = activeFilterCount();
   $('#filters-badge').textContent = n;
   $('#filters-badge').hidden = !n;
@@ -197,6 +208,12 @@ function renderGrid({ keepScroll = false } = {}) {
     empty.replaceChildren(duplicatesPanel());
     return;
   }
+  if (state.view === 'groups') {
+    grid.hidden = true;
+    empty.hidden = false;
+    empty.replaceChildren(groupsPanel());
+    return;
+  }
   if (!state.list.length) {
     grid.hidden = true;
     empty.hidden = false;
@@ -233,8 +250,11 @@ function renderGrid({ keepScroll = false } = {}) {
       : `${MONTHS[+g.key.slice(5, 7) - 1]} ${g.key.slice(0, 4)}`;
     const tiles = el('div', { class: 'tiles' });
     tiles.style.minHeight = `${Math.ceil(g.items.length / cols) * cell}px`;
+    const pickAll = canPick()
+      ? el('button', { class: 'btn btn-link pick-month', onclick: () => pickGroup(g.items) }, groupPickLabel(g.items))
+      : null;
     const section = el('section', { class: 'month-section' },
-      el('h3', {}, label, el('span', {}, countLabel(g.items))), tiles);
+      el('h3', {}, label, el('span', {}, countLabel(g.items)), pickAll), tiles);
     section._group = g;
     grid.append(section);
     observer.observe(section);
@@ -258,6 +278,11 @@ function renderHeader() {
       : '';
   }
   if (state.view === 'duplicates') { title = 'Doublons'; subtitle = ''; }
+  if (state.view === 'album') {
+    title = state.favOnly ? `${state.album} · favoris` : state.album;
+    subtitle = state.list.length ? `${countLabel(state.list)} · album : les photos restent à leur place` : 'Album vide';
+  }
+  if (state.view === 'groups') { title = 'Regroupements temporaires'; subtitle = ''; }
   $('#title').textContent = title;
   $('#subtitle').textContent = subtitle;
 
@@ -266,7 +291,397 @@ function renderHeader() {
   if (state.view === 'trash' && state.list.length) {
     actions.append(el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'));
   }
+  if (pickableView() && state.list.length && !state.selecting) {
+    actions.append(el('button', { class: 'btn btn-soft', onclick: startPicking }, '☑ Choisir des photos'));
+  }
+  if (state.view === 'album' && !state.selecting) {
+    if (state.list.length) {
+      actions.append(el('button', {
+        class: 'btn btn-soft',
+        onclick: () => copyToGroupFlow(state.list.map((i) => i.id), state.album),
+      }, '📤 Copier pour exporter…'));
+    }
+    actions.append(
+      el('button', { class: 'btn btn-soft', onclick: renameAlbumFlow }, 'Renommer'),
+      el('button', { class: 'btn btn-soft btn-soft-danger', onclick: deleteAlbumFlow }, 'Supprimer l’album'),
+    );
+  }
+  renderSelbar();
 }
+
+// ---------- Choisir des photos ----------
+const pickableView = () => state.view === 'all' || state.view === 'review' || state.view === 'album';
+const canPick = () => state.selecting && pickableView();
+const pickedItems = () => state.items.filter((i) => state.selected.has(i.id) && !i.trashed);
+const groupPickLabel = (items) => (items.every((i) => state.selected.has(i.id)) ? 'Tout retirer' : 'Tout choisir');
+
+function startPicking() {
+  state.selecting = true;
+  document.body.classList.add('selecting');
+  renderGrid({ keepScroll: true });
+}
+
+function stopPicking() {
+  state.selecting = false;
+  state.selected.clear();
+  state.lastPick = -1;
+  document.body.classList.remove('selecting');
+  renderGrid({ keepScroll: true });
+}
+
+function setPicked(it, on) {
+  if (on) state.selected.add(it.id); else state.selected.delete(it.id);
+  document.querySelector(`.tile[data-id="${it.id}"]`)?.classList.toggle('picked', on);
+}
+
+function afterPick() {
+  for (const section of document.querySelectorAll('.month-section')) {
+    const btn = section.querySelector('.pick-month');
+    if (btn) btn.textContent = groupPickLabel(section._group.items);
+  }
+  renderSelbar();
+}
+
+// Clic : choisit ou retire la photo. Maj + clic : toute la série depuis la photo cliquée avant.
+function pickTile(index, range) {
+  const it = state.list[index];
+  if (!it) return;
+  if (range && state.lastPick >= 0 && state.lastPick < state.list.length) {
+    const on = state.selected.has(state.list[state.lastPick].id);
+    const [a, b] = state.lastPick < index ? [state.lastPick, index] : [index, state.lastPick];
+    for (let i = a; i <= b; i++) setPicked(state.list[i], on);
+  } else {
+    setPicked(it, !state.selected.has(it.id));
+  }
+  state.lastPick = index;
+  afterPick();
+}
+
+function pickGroup(items) {
+  const on = !items.every((i) => state.selected.has(i.id));
+  for (const it of items) setPicked(it, on);
+  afterPick();
+}
+
+function renderSelbar() {
+  const show = canPick();
+  $('#selbar').hidden = !show;
+  if (!show) return;
+  const picked = pickedItems();
+  const n = picked.length;
+  $('#sel-count').textContent = n ? `${countLabel(picked)} ${n > 1 ? 'choisies' : 'choisie'}` : 'Aucune photo choisie';
+  $('#sel-hint').textContent = n
+    ? 'Vous pouvez changer d’année, de mois ou d’album : vos choix sont gardés.'
+    : 'Cliquez sur les photos voulues. Astuce : Maj + clic choisit toute une série.';
+  $('#sel-album').disabled = !n;
+  $('#sel-group').disabled = !n;
+  $('#sel-remove').hidden = state.view !== 'album';
+  $('#sel-remove').disabled = !n;
+  $('#sel-clear').hidden = !n;
+}
+
+// ---------- Fenêtre « nom » (album, regroupement) ----------
+// Renvoie une promesse : { action: 'ok' | 'alt', name } ou null si annulé.
+function askName({ title, lead, label, placeholder = '', value = '', ok, alt = null, chips = [], chipsLabel = '', note = '', error = '' }) {
+  return new Promise((resolve) => {
+    $('#nb-title').textContent = title;
+    $('#nb-lead').textContent = lead || '';
+    $('#nb-label').textContent = label;
+    const input = $('#nb-input');
+    input.value = value;
+    input.placeholder = placeholder;
+    $('#nb-chips-label').textContent = chipsLabel;
+    $('#nb-chips-box').hidden = !chips.length;
+    $('#nb-chips').replaceChildren(...chips.map((c) => el('button', {
+      type: 'button', class: 'chip', onclick: () => done({ action: 'ok', name: c }),
+    }, c)));
+    $('#nb-note').textContent = note;
+    $('#nb-note').hidden = !note;
+    $('#nb-error').textContent = error;
+    $('#nb-error').hidden = !error;
+    $('#nb-ok').textContent = ok;
+    $('#nb-alt').hidden = !alt;
+    $('#nb-alt').textContent = alt || '';
+    $('#namebox').hidden = false;
+    input.focus();
+    input.select();
+
+    function done(v) {
+      document.removeEventListener('keydown', onKey, true);
+      $('#namebox').hidden = true;
+      resolve(v);
+    }
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+    document.addEventListener('keydown', onKey, true);
+    $('#nb-form').onsubmit = (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) {
+        $('#nb-error').textContent = 'Écrivez un nom.';
+        $('#nb-error').hidden = false;
+        input.focus();
+        return;
+      }
+      done({ action: 'ok', name: input.value });
+    };
+    $('#nb-alt').onclick = () => done({ action: 'alt', name: input.value });
+    $('#nb-cancel').onclick = () => done(null);
+  });
+}
+
+// ---------- Albums : regrouper sans copier ----------
+const albumByName = (name) => state.albums.find((a) => a.name === name);
+const albumItems = (a) => state.items.filter((i) => !i.trashed && a.ids.has(i.id));
+
+function setAlbums(list) {
+  if (!Array.isArray(list)) return;
+  state.albums = list.map((a) => ({ name: a.name, ids: new Set(a.ids) }));
+}
+
+async function addToAlbumFlow() {
+  const picked = pickedItems();
+  if (!picked.length) return;
+  const names = state.albums.map((a) => a.name);
+  let error = '';
+  let value = '';
+  for (;;) {
+    const answer = await askName({
+      title: `Ajouter ${countLabel(picked)} à un album`,
+      lead: 'Les photos ne sont ni copiées ni déplacées : l’album les regroupe, pour les retrouver d’un coup d’œil.',
+      chips: names,
+      chipsLabel: 'Dans un album existant :',
+      label: names.length ? 'Ou dans un nouvel album :' : 'Nom de l’album',
+      placeholder: 'Par exemple : Vacances Gaspésie 2026',
+      ok: 'Ajouter',
+      value,
+      error,
+    });
+    if (!answer) return;
+    value = answer.name;
+    const res = await window.api.addToAlbum(answer.name, picked.map((i) => i.id));
+    if (res?.error) { error = res.error; continue; }
+    setAlbums(res.albums);
+    stopPicking();
+    renderSidebar();
+    const already = picked.length - res.added;
+    showMessage('Ajouté à l’album ✓', '');
+    const ul = $('#m-summary');
+    ul.replaceChildren(el('li', {}, `✅ ${plural(res.added, 'photo ajoutée', 'photos ajoutées')} à l’album « ${res.name} »`));
+    if (already) ul.append(el('li', {}, `↪ ${plural(already, 'photo y était', 'photos y étaient')} déjà`));
+    $('#m-close').textContent = 'Voir l’album';
+    $('#m-close').onclick = () => { closeModal(); openAlbum(res.name); };
+    $('#m-cancel').textContent = 'Rester ici';
+    $('#m-cancel').hidden = false;
+    $('#m-cancel').onclick = closeModal;
+    return;
+  }
+}
+
+function openAlbum(name) {
+  select({ view: 'album', album: name, year: null, month: null });
+  $('#grid').scrollTop = 0;
+}
+
+async function removeFromAlbumFlow() {
+  const picked = pickedItems().filter((i) => albumByName(state.album)?.ids.has(i.id));
+  if (!picked.length) return;
+  const res = await window.api.removeFromAlbum(state.album, picked.map((i) => i.id));
+  if (res?.error) { showMessage('Impossible de retirer ces photos', res.error); return; }
+  setAlbums(res.albums);
+  stopPicking();
+  renderSidebar();
+  showMessage('Retirées de l’album ✓',
+    `${plural(res.removed, 'photo retirée', 'photos retirées')} de l’album « ${state.album} ». ${res.removed > 1 ? 'Elles restent' : 'Elle reste'} dans vos photos, à leur place.`);
+}
+
+async function renameAlbumFlow() {
+  let error = '';
+  let value = state.album;
+  for (;;) {
+    const answer = await askName({ title: 'Renommer l’album', label: 'Nouveau nom', value, ok: 'Renommer', error });
+    if (!answer) return;
+    value = answer.name;
+    const res = await window.api.renameAlbum(state.album, answer.name);
+    if (res?.error) { error = res.error; continue; }
+    setAlbums(res.albums);
+    openAlbum(res.name);
+    return;
+  }
+}
+
+async function deleteAlbumFlow() {
+  const a = albumByName(state.album);
+  if (!a) return;
+  const n = albumItems(a).length;
+  const ok = await confirmDialog(`Supprimer l’album « ${a.name} » ?`,
+    n
+      ? `Seul l’album est supprimé. ${n > 1 ? `Les ${plural(n, 'photo', 'photos')} restent` : 'La photo reste'} dans vos photos, à leur place.`
+      : 'Cet album est vide.',
+    'Supprimer l’album', true);
+  if (!ok) return;
+  const res = await window.api.deleteAlbum(a.name);
+  if (res?.error) { showMessage('Impossible de supprimer l’album', res.error); return; }
+  setAlbums(res.albums);
+  select({ view: 'all', album: null, favOnly: false, year: null, month: null });
+}
+
+function renderAlbumsNav() {
+  const nav = $('#albums');
+  nav.replaceChildren();
+  if (!state.albums.length) {
+    nav.append(el('p', { class: 'side-hint' }, 'Pour créer un album : « ☑ Choisir des photos », puis « Ajouter à un album ».'));
+    return;
+  }
+  const live = new Set(state.items.filter((i) => !i.trashed).map((i) => i.id));
+  for (const a of state.albums) {
+    let n = 0;
+    for (const id of a.ids) if (live.has(id)) n++;
+    nav.append(el('button', {
+      class: `nav-item album-item${state.view === 'album' && state.album === a.name ? ' active' : ''}`,
+      title: a.name,
+      onclick: () => openAlbum(a.name),
+    }, el('span', {}, a.name), el('em', {}, nf.format(n))));
+  }
+}
+
+// ---------- Regroupements temporaires : copier pour exporter ----------
+let groupCopying = false;
+let groupDeleting = false;
+
+async function refreshGroups() {
+  const res = await window.api.listGroups();
+  if (!Array.isArray(res)) return;
+  state.groups = res;
+  $('#count-groups').textContent = res.length ? nf.format(res.length) : '';
+  if (state.view === 'groups' && $('#viewer').hidden) renderGrid();
+}
+
+async function copyToGroupFlow(ids, suggested = '') {
+  if (!ids.length) return;
+  await refreshGroups();
+  const names = state.groups.map((g) => g.name);
+  let error = '';
+  let value = suggested;
+  for (;;) {
+    const answer = await askName({
+      title: `Copier ${countLabel(state.items.filter((i) => ids.includes(i.id)))} dans un regroupement temporaire`,
+      lead: 'Les photos sont copiées dans un dossier, prêtes à être exportées (imprimeur, clé USB, livre photo…). Les originales restent à leur place.',
+      chips: names,
+      chipsLabel: 'Compléter un regroupement :',
+      label: names.length ? 'Ou nouveau regroupement :' : 'Nom du regroupement',
+      placeholder: 'Par exemple : Vacances Gaspésie 2026',
+      value,
+      ok: 'Copier dans « Regroupements temporaires »',
+      alt: 'Copier sur un autre disque ou une clé USB…',
+      error,
+    });
+    if (!answer || groupCopying) return;
+    value = answer.name;
+    const opts = answer.action === 'alt' ? { choose: true, name: answer.name } : { name: answer.name };
+    // La fenêtre de progression est ouverte ici, et remplacée ici quoi qu'il arrive.
+    if (!opts.choose) startGroupProgress(ids.length);
+    groupCopying = true;
+    let res;
+    try {
+      res = await window.api.copyToGroup(ids, opts);
+    } catch (e) {
+      res = { error: e.message || String(e) };
+    } finally {
+      groupCopying = false;
+    }
+    if (res?.canceled) { closeModal(); continue; }
+    if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+    if (res?.error) { closeModal(); error = res.error; continue; }
+    showGroupResult(res);
+    refreshGroups();
+    return;
+  }
+}
+
+function startGroupProgress(total) {
+  showModal('Copie en cours…');
+  $('#m-count').textContent = `0 sur ${nf.format(total)}`;
+}
+
+function showGroupResult(r) {
+  const folder = r.dir.split(/[\\/]/).filter(Boolean).pop();
+  showMessage(r.errors.length ? 'Copie terminée, avec des erreurs' : 'Copie terminée ✓', '');
+  const ul = $('#m-summary');
+  ul.replaceChildren();
+  const line = (txt, cls) => ul.append(el('li', cls ? { class: cls } : {}, txt));
+  if (r.copied) line(`✅ ${plural(r.copied, 'photo copiée', 'photos copiées')} dans « ${folder} »`);
+  if (r.same) line(`↪ ${plural(r.same, 'photo y était', 'photos y étaient')} déjà`);
+  if (r.errors.length) line(`❗ ${plural(r.errors.length, 'photo n’a pas pu être copiée', 'photos n’ont pas pu être copiées')} :`);
+  for (const e of r.errors.slice(0, 5)) line(`${e.file} : ${e.message}`, 'err');
+  if (r.errors.length > 5) line(`… et ${r.errors.length - 5} autres`, 'err');
+  line(r.dir, 'path');
+  $('#m-close').textContent = 'Ouvrir le dossier';
+  $('#m-close').onclick = () => { closeModal(); window.api.openGroup(); };
+  $('#m-cancel').textContent = 'Fermer';
+  $('#m-cancel').hidden = false;
+  $('#m-cancel').onclick = closeModal;
+  if (!r.errors.length && state.selecting) stopPicking(); // en cas d'erreur, on garde le choix pour réessayer
+}
+
+function groupsPanel() {
+  const intro = el('p', {}, 'Des copies de photos, rangées dans des dossiers pour les exporter (imprimeur, clé USB, livre photo…). Une fois exportées, vous pouvez les effacer : les photos originales restent dans vos photos.');
+  if (!state.groups.length) {
+    return el('div', {}, el('h3', {}, 'Aucun regroupement temporaire'), intro,
+      el('p', {}, 'Pour en faire un : « ☑ Choisir des photos », puis « Copier pour exporter ».'));
+  }
+  const list = el('ul', { class: 'group-list' });
+  for (const g of state.groups) {
+    list.append(el('li', {},
+      el('div', { class: 'group-text' },
+        el('strong', {}, `📤 ${g.name}`),
+        el('span', { class: 'muted' }, `${plural(g.count, 'fichier', 'fichiers')} · ${formatSize(g.bytes)}`)),
+      el('button', { class: 'btn btn-soft', onclick: () => openGroupFolder(g.name) }, 'Ouvrir le dossier'),
+      el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => deleteGroupFlow(g) }, 'Effacer')));
+  }
+  return el('div', { class: 'panel groups-panel' }, el('h3', {}, plural(state.groups.length, 'regroupement', 'regroupements')), intro, list);
+}
+
+async function openGroupFolder(name) {
+  const res = await window.api.openGroup(name);
+  if (res?.error) showMessage('Impossible d’ouvrir le dossier', res.error);
+}
+
+async function deleteGroupFlow(g) {
+  const ok = await confirmDialog(`Effacer « ${g.name} » ?`,
+    'Attention : les photos seront effacées de votre regroupement temporaire, mais cela n’effacera pas les photos originales.',
+    'Effacer le regroupement', true);
+  if (!ok) return;
+  groupDeleting = true;
+  let res;
+  try { res = await window.api.deleteGroup(g.name); } catch (e) { res = { error: e.message || String(e) }; } finally { groupDeleting = false; }
+  closeModal();
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible d’effacer ce regroupement', res.error); return; }
+  if (res.kept) {
+    showMessage('Regroupement effacé en partie',
+      `${plural(res.deleted, 'copie effacée', 'copies effacées')}. ${plural(res.kept, 'fichier a été gardé', 'fichiers ont été gardés')} : ce ne sont pas des copies de vos photos (ajoutés à la main, ou photo d’origine supprimée). Le dossier est gardé pour que vous puissiez vérifier.`);
+  }
+  refreshGroups();
+}
+
+$('#sel-album').onclick = addToAlbumFlow;
+$('#sel-group').onclick = () => copyToGroupFlow(pickedItems().map((i) => i.id), state.view === 'album' ? state.album : '');
+$('#sel-remove').onclick = removeFromAlbumFlow;
+$('#sel-clear').onclick = () => { state.selected.clear(); state.lastPick = -1; renderGrid({ keepScroll: true }); };
+$('#sel-done').onclick = async () => {
+  const n = pickedItems().length;
+  if (n && !(await confirmDialog('Arrêter de choisir ?',
+    `Vos ${plural(n, 'photo choisie', 'photos choisies')} ne seront plus cochées. Rien n’est copié ni supprimé.`, 'Arrêter'))) return;
+  stopPicking();
+};
+// Après le choix du dossier (autre disque, clé USB) : la copie commence.
+window.api.on('groups:start', ({ total }) => { if (groupCopying) startGroupProgress(total); });
+window.api.on('groups:deleting', () => { if (groupDeleting) showModal('Effacement des copies…'); });
+window.api.on('groups:progress', ({ done, total, file }) => {
+  if (!groupCopying && !groupDeleting) return; // message en retard : la copie est déjà finie
+  $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+  $('#m-file').textContent = file;
+});
 
 function duplicatesPanel() {
   const { count, bytes } = state.dups;
@@ -289,7 +704,19 @@ function fillSection(section) {
   const frag = document.createDocumentFragment();
   items.forEach((it, i) => {
     const img = el('img', { loading: 'lazy', decoding: 'async', draggable: 'false', alt: '', src: `fp://thumb/${it.id}` });
-    const btn = el('button', { class: 'tile', 'data-id': it.id, title: it.name, onclick: () => openViewer(start + i) }, img);
+    const btn = el('button', {
+      class: state.selected.has(it.id) ? 'tile picked' : 'tile',
+      'data-id': it.id,
+      title: it.name,
+      onclick: (e) => (canPick() ? pickTile(start + i, e.shiftKey) : openViewer(start + i)),
+    }, img);
+    btn.append(el('span', { class: 'pick', 'aria-hidden': 'true' }));
+    // Pendant le choix, un clic coche la photo ; la loupe l'ouvre en grand (on peut aussi la cocher là).
+    btn.append(el('span', {
+      class: 'peek',
+      title: 'Voir en grand',
+      onclick: (e) => { e.stopPropagation(); openViewer(start + i); },
+    }, '🔍'));
     img.onload = () => img.classList.add('loaded');
     img.onerror = () => btn.classList.add('broken');
     if (it.type === 'video') btn.append(el('span', { class: 'badge' }, '▶ Vidéo'));
@@ -310,6 +737,10 @@ function emptyMessage() {
   if (activeFilterCount() || state.device || state.type !== 'all') {
     return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'),
       el('button', { class: 'btn btn-soft', onclick: clearFilters }, 'Effacer les filtres'));
+  }
+  if (state.view === 'album') {
+    return el('div', {}, el('h3', {}, 'Cet album est vide'),
+      el('p', {}, 'Pour y mettre des photos : allez dans « Toutes les photos », cliquez sur « ☑ Choisir des photos », puis sur « Ajouter à un album ». Les photos ne sont ni copiées ni déplacées.'));
   }
   if (state.view === 'review') return el('div', {}, el('h3', {}, 'Tout est en ordre ✓'), el('p', {}, 'Toutes vos photos ont une date.'));
   if (state.view === 'trash') return el('div', {}, el('h3', {}, 'La corbeille est vide'), el('p', {}, 'Les photos que vous supprimez arrivent ici. Vous pouvez les remettre en place tant que la corbeille n’est pas vidée.'));
@@ -363,6 +794,10 @@ function showCurrent() {
     : 'Date inconnue';
   $('#v-meta').textContent = [it.device, it.name, `${state.viewerIndex + 1} / ${state.list.length}`]
     .filter(Boolean).join('  ·  ');
+  const picked = state.selected.has(it.id);
+  $('#v-pick').hidden = !canPick() || !!it.trashed;
+  $('#v-pick').textContent = picked ? '☑ Choisie' : '☐ Choisir';
+  $('#v-pick').classList.toggle('on', picked);
   $('#v-fav').textContent = it.fav ? '♥ Favori' : '♡ Favori';
   $('#v-fav').classList.toggle('on', it.fav);
   // Dans la corbeille : seulement « Remettre dans mes photos ».
@@ -603,6 +1038,15 @@ $('#v-close').onclick = closeViewer;
 $('#v-prev').onclick = () => move(-1);
 $('#v-next').onclick = () => move(1);
 $('#v-fav').onclick = toggleFavorite;
+function togglePickCurrent() {
+  const it = state.list[state.viewerIndex];
+  if (!it || !canPick()) return;
+  setPicked(it, !state.selected.has(it.id));
+  state.lastPick = state.viewerIndex;
+  afterPick();
+  showCurrent();
+}
+$('#v-pick').onclick = togglePickCurrent;
 $('#v-show').onclick = () => window.api.showInFolder(state.list[state.viewerIndex]?.id);
 
 document.addEventListener('keydown', (e) => {
@@ -617,6 +1061,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') move(-1);
   else if (e.key === 'ArrowRight') move(1);
   else if (e.key.toLowerCase() === 'f' && it && !it.trashed) toggleFavorite();
+  else if (e.key === ' ' && canPick()) { e.preventDefault(); togglePickCurrent(); }
   else if (e.key === 'Delete' && it && !it.trashed) trashCurrent();
 });
 
@@ -659,6 +1104,7 @@ function showModal(title) {
   $('#m-close').className = 'btn btn-primary';
   $('#m-close').onclick = closeModal;
   $('#m-cancel').hidden = true;
+  $('#m-cancel').textContent = 'Annuler';
 }
 
 function closeModal() { $('#modal').hidden = true; }
@@ -732,6 +1178,8 @@ async function reloadItems({ keepScroll = false } = {}) {
   const res = await window.api.list();
   if (res?.error) { showMessage('Impossible de lire la bibliothèque', res.error); return null; }
   state.items = res.items;
+  setAlbums(res.albums);
+  if (state.view === 'album' && !albumByName(state.album)) Object.assign(state, { view: 'all', album: null });
   renderDevices();
   renderSidebar();
   renderGrid({ keepScroll });
@@ -798,6 +1246,7 @@ document.querySelectorAll('.nav-item').forEach((b) => {
     if (v === 'all') select({ view: 'all', favOnly: false, year: null, month: null });
     else if (v === 'favorites') select({ view: 'all', favOnly: true, year: null, month: null });
     else select({ view: v, year: null, month: null });
+    if (v === 'groups') refreshGroups();
   };
 });
 
@@ -815,7 +1264,7 @@ $('#f-search').oninput = (e) => {
 };
 $('#f-from').onchange = (e) => select({ from: e.target.value });
 $('#f-to').onchange = (e) => select({ to: e.target.value });
-$('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: state.view === 'duplicates' ? 'all' : state.view });
+$('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: ['duplicates', 'groups'].includes(state.view) ? 'all' : state.view });
 function clearFilters() {
   $('#f-search').value = '';
   $('#f-from').value = '';
@@ -908,6 +1357,7 @@ async function start() {
   const res = await reloadItems();
   if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
+  refreshGroups();
   setInterval(() => { if (document.hasFocus() && $('#modal').hidden) refreshInbox(); }, 4000);
   window.addEventListener('focus', refreshInbox);
 }

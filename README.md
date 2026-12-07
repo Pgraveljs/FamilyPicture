@@ -67,6 +67,43 @@ On peut fermer l'application en cours de route : le classement reprend propremen
 
 ---
 
+## Choisir des photos
+
+1. Cliquez sur **☑ Choisir des photos**, sous le titre.
+2. Cliquez sur les photos voulues : une coche ✓ apparaît.
+   - **Maj + clic** choisit toute une série d'un coup.
+   - **Tout choisir**, à côté du nom d'un mois, prend tout le mois.
+   - Vous pouvez changer d'année, de mois ou d'album : les choix sont gardés.
+   - Dans la grande visionneuse, le bouton **☐ Choisir** (ou la barre d'espace) fonctionne aussi.
+3. Dans la barre du bas, choisissez quoi en faire : **Ajouter à un album** ou **📤 Copier pour exporter**.
+
+## Albums : regrouper par thème, sans copier
+
+Un album regroupe des photos sous un thème (« Vacances Gaspésie 2026 », « Noël », « Emilie »…) pour les retrouver d'un coup d'œil.
+**Rien n'est copié ni déplacé** : les photos restent rangées par année et par mois, l'album ne fait que les regrouper.
+
+- **Créer ou compléter un album** : choisissez des photos, puis **Ajouter à un album…**. Cliquez sur un album existant, ou tapez le nom d'un nouvel album.
+- **Consulter** : les albums sont dans le menu de gauche, sous « Albums ».
+- **Retirer des photos d'un album** : dans l'album, **☑ Choisir des photos**, puis **Retirer de l'album**. Elles restent dans vos photos.
+- **Renommer** ou **Supprimer l'album** : boutons sous le titre de l'album. Supprimer un album ne supprime aucune photo.
+- Une même photo peut être dans plusieurs albums.
+
+## Regroupements temporaires : copier pour exporter
+
+Pour donner des photos à l'imprimeur, les mettre sur une clé USB ou faire un livre photo, il faut de vraies copies.
+1. Choisissez des photos (ou ouvrez un album), puis **📤 Copier pour exporter…**.
+2. Tapez un nom, par exemple « Vacances Gaspésie 2026 », puis choisissez :
+   - **Copier dans « Regroupements temporaires »** : un dossier `📤 Regroupements temporaires\Vacances Gaspésie 2026` est créé à côté de vos photos ;
+   - **Copier sur un autre disque ou une clé USB…** : choisissez le disque, le dossier « Vacances Gaspésie 2026 » y est créé.
+
+Les photos sont **copiées** : les originales restent à leur place. Pour compléter un regroupement plus tard, cliquez sur son nom : les photos déjà dedans ne sont pas recopiées.
+
+Une fois exportés, les regroupements peuvent être effacés : menu **Regroupements temporaires**, bouton **Effacer**.
+Un avertissement le rappelle : les photos sont effacées du regroupement temporaire, mais cela n'efface pas les photos originales.
+Par prudence, seuls les fichiers qui sont des copies de vos photos sont effacés ; un fichier ajouté à la main dans le dossier est gardé.
+
+---
+
 ## Où sont mes photos ?
 
 ```
@@ -82,11 +119,12 @@ Photos de famille\
 ├── 🔁 Doublons\             ← copies exactes de photos déjà rangées (à supprimer depuis l'application)
 ├── 🗑️ Corbeille\            ← photos supprimées, récupérables tant que la corbeille n'est pas vidée
 ├── 🗂️ Autres fichiers\      ← fichiers qui ne sont pas des photos
+├── 📤 Regroupements temporaires\  ← copies de photos choisies, pour les exporter
 ├── Application\             ← le programme
 └── Photos de famille.lnk    ← raccourci
 ```
 
-Un dossier caché, `.photos-de-famille`, contient l'index (favoris, dates corrigées…), les vignettes et le journal des opérations.
+Un dossier caché, `.photos-de-famille`, contient l'index (favoris, albums, dates corrigées…), les vignettes et le journal des opérations.
 **Ne le supprimez pas.** S'il est abîmé, l'application le répare toute seule au démarrage.
 
 On peut aussi renommer, déplacer ou supprimer des photos avec l'Explorateur : l'application s'en rend compte à l'ouverture suivante.

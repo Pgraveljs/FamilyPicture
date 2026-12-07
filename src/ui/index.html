@@ -37,6 +37,12 @@
       <button class="nav-item" data-view="review" id="nav-review"><span>⚠ À vérifier</span><em id="count-review"></em></button>
     </nav>
 
+    <h2 class="sidebar-title">Albums</h2>
+    <nav id="albums" class="views albums"></nav>
+    <nav class="views">
+      <button class="nav-item" data-view="groups"><span>Regroupements temporaires</span><em id="count-groups"></em></button>
+    </nav>
+
     <h2 class="sidebar-title">Ménage</h2>
     <nav class="views">
       <button class="nav-item" data-view="duplicates"><span>Doublons</span><em id="count-dups"></em></button>
@@ -87,6 +93,21 @@
 
     <div id="grid" class="grid-scroll"></div>
     <div id="empty" class="empty" hidden></div>
+
+    <!-- Choix de photos pour un album -->
+    <div id="selbar" class="selbar" hidden>
+      <div class="selbar-text">
+        <strong id="sel-count">Aucune photo choisie</strong>
+        <span id="sel-hint" class="muted"></span>
+      </div>
+      <div class="selbar-actions">
+      <button id="sel-album" class="btn btn-primary" disabled>Ajouter à un album…</button>
+      <button id="sel-group" class="btn btn-soft" disabled title="Copier les photos dans un dossier, pour les exporter (imprimeur, clé USB…)">📤 Copier pour exporter…</button>
+      <button id="sel-remove" class="btn btn-soft btn-soft-danger" hidden>Retirer de l’album</button>
+      <button id="sel-clear" class="btn btn-soft" hidden>Tout désélectionner</button>
+      <button id="sel-done" class="btn btn-soft">Terminer</button>
+      </div>
+    </div>
   </main>
 
   <!-- Visionneuse plein écran -->
@@ -114,6 +135,7 @@
           <button class="btn btn-primary" type="submit">Ranger à cette date</button>
         </form>
         <button class="btn btn-primary" id="v-restore" hidden>↩ Remettre dans mes photos</button>
+        <button class="btn btn-ghost" id="v-pick" hidden title="Choisir pour l’album (Espace)">☐ Choisir</button>
         <button class="btn btn-ghost" id="v-fav">♡ Favori</button>
         <button class="btn btn-ghost" id="v-show">Afficher dans le dossier</button>
         <button class="btn btn-ghost" id="v-trash" title="Supprimer (touche Suppr)">🗑 Supprimer</button>
@@ -134,6 +156,28 @@
         <button id="m-cancel" class="btn btn-soft" hidden>Annuler</button>
       </div>
     </div>
+  </div>
+
+  <!-- Donner un nom : album, regroupement temporaire -->
+  <div id="namebox" class="modal" hidden>
+    <form id="nb-form" class="modal-box album-box">
+      <h2 id="nb-title"></h2>
+      <p id="nb-lead" class="muted"></p>
+      <div id="nb-chips-box" class="chips-box" hidden>
+        <span id="nb-chips-label" class="chips-label"></span>
+        <div id="nb-chips" class="chips"></div>
+      </div>
+      <label class="album-name"><span id="nb-label">Nom</span>
+        <input id="nb-input" maxlength="80" autocomplete="off">
+      </label>
+      <p id="nb-note" class="muted small" hidden></p>
+      <p id="nb-error" class="welcome-error" hidden></p>
+      <div class="album-actions">
+        <button class="btn btn-primary" type="submit" id="nb-ok"></button>
+        <button class="btn btn-soft" type="button" id="nb-alt" hidden></button>
+        <button class="btn btn-link" type="button" id="nb-cancel">Annuler</button>
+      </div>
+    </form>
   </div>
 
   <!-- Premier lancement : où ranger les photos ? -->
