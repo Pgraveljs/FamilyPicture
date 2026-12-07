@@ -85,8 +85,8 @@
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
         <input id="f-search" type="search" placeholder="Rechercher : nom, appareil, mois…" aria-label="Rechercher">
       </label>
-      <label class="period">Du <input type="date" id="f-from"></label>
-      <label class="period">au <input type="date" id="f-to"></label>
+      <span class="period">Du <button type="button" class="date-field" id="f-from"></button></span>
+      <span class="period">au <button type="button" class="date-field" id="f-to"></button></span>
       <label class="check"><input type="checkbox" id="f-fav"> ♥ Favoris seulement</label>
       <button id="f-clear" class="btn btn-link">Effacer les filtres</button>
     </div>
@@ -129,10 +129,15 @@
           <button id="vz-in" title="Zoomer (+)" aria-label="Zoomer">+</button>
         </div>
         <form id="v-setdate" class="setdate" hidden>
-          <label>Date de la photo
-            <input type="date" id="v-date-input" required>
-          </label>
-          <button class="btn btn-primary" type="submit">Ranger à cette date</button>
+          <div class="setdate-fields">
+            <span class="setdate-title">Date de la photo</span>
+            <div class="setdate-row">
+              <select id="v-day" aria-label="Jour"></select>
+              <select id="v-month" aria-label="Mois"></select>
+              <select id="v-year" aria-label="Année"></select>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit" id="v-setdate-ok" disabled>Ranger à cette date</button>
         </form>
         <button class="btn btn-primary" id="v-restore" hidden>↩ Remettre dans mes photos</button>
         <button class="btn btn-ghost" id="v-pick" hidden title="Choisir pour l’album (Espace)">☐ Choisir</button>

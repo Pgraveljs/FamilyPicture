@@ -285,6 +285,8 @@ class Library {
       id,
       type: r.type,
       date: r.date,
+      // Précision de la date : 'month' (jour inconnu, ou déduite du dossier), 'day' (sans heure), null (complète).
+      precision: r.datePrecision || (r.dateSource === 'dossier' ? 'month' : null),
       name: path.basename(r.path),
       device: deviceLabel(r.make, r.model),
       fav: !!r.favorite,
