@@ -67,6 +67,24 @@ On peut fermer l'application en cours de route : le classement reprend propremen
 
 ---
 
+## Faire un album (copier des photos choisies)
+
+Pour un projet d'album photo, un voyage, l'imprimeur…
+1. Cliquez sur **☑ Choisir des photos pour un album**, sous le titre.
+2. Cliquez sur les photos voulues : une coche ✓ apparaît.
+   - **Maj + clic** choisit toute une série d'un coup.
+   - **Tout choisir**, à côté du nom d'un mois, prend tout le mois.
+   - Vous pouvez changer d'année ou de mois : les choix sont gardés.
+   - Dans la grande visionneuse, le bouton **☐ Choisir** (ou la barre d'espace) fonctionne aussi.
+3. Cliquez sur **Copier dans un album…** et tapez un nom, par exemple « Vacances Gaspésie 2026 ».
+4. Choisissez :
+   - **Copier dans « Albums »** : un dossier `📚 Albums\Vacances Gaspésie 2026` est créé à côté de vos photos ;
+   - **Copier sur un autre disque ou une clé USB…** : choisissez le disque, le dossier « Vacances Gaspésie 2026 » y est créé.
+
+Les photos sont **copiées** : elles restent aussi à leur place dans vos photos. Pour compléter un album plus tard, reprenez le même nom : les photos déjà dedans ne sont pas recopiées.
+
+---
+
 ## Où sont mes photos ?
 
 ```
@@ -82,6 +100,7 @@ Photos de famille\
 ├── 🔁 Doublons\             ← copies exactes de photos déjà rangées (à supprimer depuis l'application)
 ├── 🗑️ Corbeille\            ← photos supprimées, récupérables tant que la corbeille n'est pas vidée
 ├── 🗂️ Autres fichiers\      ← fichiers qui ne sont pas des photos
+├── 📚 Albums\               ← copies de photos choisies pour un album
 ├── Application\             ← le programme
 └── Photos de famille.lnk    ← raccourci
 ```
