@@ -756,6 +756,138 @@ function select(changes) {
   renderGrid();
 }
 
+// ---------- Choix de dates ----------
+const longDayFmt = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+const THIS_YEAR = new Date().getFullYear();
+const pad2 = (n) => String(n).padStart(2, '0');
+const daysIn = (year, month) => new Date(year || 2000, month || 1, 0).getDate(); // 2000 : bissextile, 29 février possible
+
+function fillSelect(sel, placeholder, options, keep) {
+  sel.replaceChildren(el('option', { value: '' }, placeholder), ...options.map(([v, t]) => el('option', { value: v }, t)));
+  sel.value = options.some(([v]) => String(v) === String(keep)) ? keep : '';
+}
+
+// Visionneuse : trois listes Jour / Mois / Année. Le jour est facultatif.
+const lastDate = { year: '', month: '' }; // pré-rempli d'une photo à l'autre (pile de photos scannées)
+
+function setupDateLists() {
+  fillSelect($('#v-year'), 'Année', Array.from({ length: THIS_YEAR - 1899 }, (_, i) => [THIS_YEAR - i, THIS_YEAR - i]), '');
+  fillSelect($('#v-month'), 'Mois', MONTHS.map((m, i) => [i + 1, m]), '');
+  refreshDayList();
+}
+
+function refreshDayList() {
+  const keep = $('#v-day').value;
+  const n = daysIn(+$('#v-year').value, +$('#v-month').value);
+  fillSelect($('#v-day'), 'Jour (facultatif)', Array.from({ length: n }, (_, i) => [i + 1, i + 1]), keep);
+  $('#v-setdate-ok').disabled = !($('#v-year').value && $('#v-month').value);
+}
+
+function resetDateLists() {
+  $('#v-year').value = lastDate.year;
+  $('#v-month').value = lastDate.month;
+  $('#v-day').value = '';
+  refreshDayList();
+}
+
+$('#v-year').onchange = refreshDayList;
+$('#v-month').onchange = refreshDayList;
+setupDateLists();
+
+// Filtres « Du / au » : calendrier en français, à la place du champ de Windows.
+class DatePicker {
+  // near() : date (AAAA-MM-JJ) près de laquelle ouvrir le calendrier quand il est vide.
+  constructor(button, onChange, near = () => '') {
+    this.near = near;
+    this.button = button;
+    this.onChange = onChange;
+    this.value = ''; // AAAA-MM-JJ
+    this.pop = null;
+    button.addEventListener('click', () => (this.pop ? this.close() : this.open()));
+    this.render();
+  }
+
+  set(value, notify = false) {
+    this.value = value || '';
+    this.render();
+    if (notify) this.onChange(this.value);
+  }
+
+  render() {
+    const [y, m, d] = this.value.split('-').map(Number);
+    this.button.textContent = this.value ? longDayFmt.format(new Date(y, m - 1, d)) : 'choisir…';
+    this.button.classList.toggle('empty', !this.value);
+  }
+
+  open() {
+    const now = new Date();
+    const start = this.value || this.near();
+    const [y, m] = start ? start.split('-').map(Number) : [now.getFullYear(), now.getMonth() + 1];
+    this.view = { year: y, month: m };
+    this.pop = el('div', { class: 'datepop', role: 'dialog', 'aria-label': 'Choisir une date' });
+    document.body.append(this.pop);
+    this.draw();
+    const r = this.button.getBoundingClientRect();
+    this.pop.style.left = `${Math.min(r.left, window.innerWidth - this.pop.offsetWidth - 12)}px`;
+    this.pop.style.top = `${r.bottom + 8}px`;
+    this.outside = (e) => { if (!this.pop.contains(e.target) && e.target !== this.button) this.close(); };
+    this.key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.close(); } };
+    setTimeout(() => document.addEventListener('mousedown', this.outside), 0);
+    document.addEventListener('keydown', this.key, true);
+  }
+
+  close() {
+    if (!this.pop) return;
+    this.pop.remove();
+    this.pop = null;
+    document.removeEventListener('mousedown', this.outside);
+    document.removeEventListener('keydown', this.key, true);
+    this.button.focus();
+  }
+
+  move(delta) {
+    let { year, month } = this.view;
+    month += delta;
+    if (month < 1) { month = 12; year--; }
+    if (month > 12) { month = 1; year++; }
+    if (year < 1900 || year > THIS_YEAR + 1) return;
+    this.view = { year, month };
+    this.draw();
+  }
+
+  draw() {
+    const { year, month } = this.view;
+    const monthSel = el('select', { 'aria-label': 'Mois', onchange: (e) => { this.view.month = +e.target.value; this.draw(); } },
+      ...MONTHS.map((name, i) => el('option', { value: i + 1 }, name)));
+    monthSel.value = month;
+    const yearSel = el('select', { 'aria-label': 'Année', onchange: (e) => { this.view.year = +e.target.value; this.draw(); } },
+      ...Array.from({ length: THIS_YEAR + 2 - 1900 }, (_, i) => el('option', { value: THIS_YEAR + 1 - i }, THIS_YEAR + 1 - i)));
+    yearSel.value = year;
+
+    const grid = el('div', { class: 'datepop-grid' },
+      ...['lu', 'ma', 'me', 'je', 've', 'sa', 'di'].map((d) => el('span', { class: 'dow' }, d)));
+    const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7; // semaine commençant le lundi
+    for (let i = 0; i < offset; i++) grid.append(el('span'));
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
+    for (let d = 1; d <= daysIn(year, month); d++) {
+      const key = `${year}-${pad2(month)}-${pad2(d)}`;
+      const cls = ['day', key === this.value && 'selected', key === todayKey && 'today'].filter(Boolean).join(' ');
+      grid.append(el('button', { type: 'button', class: cls, onclick: () => { this.set(key, true); this.close(); } }, String(d)));
+    }
+
+    this.pop.replaceChildren(
+      el('div', { class: 'datepop-head' },
+        el('button', { type: 'button', class: 'nav', 'aria-label': 'Mois précédent', onclick: () => this.move(-1) }, '‹'),
+        monthSel, yearSel,
+        el('button', { type: 'button', class: 'nav', 'aria-label': 'Mois suivant', onclick: () => this.move(1) }, '›')),
+      grid,
+      el('div', { class: 'datepop-foot' },
+        el('button', { type: 'button', class: 'btn btn-link', onclick: () => { this.set(todayKey, true); this.close(); } }, 'Aujourd’hui'),
+        el('button', { type: 'button', class: 'btn btn-link', onclick: () => { this.set('', true); this.close(); } }, 'Effacer')));
+  }
+}
+
 // ---------- Visionneuse ----------
 function openViewer(index) {
   state.viewerIndex = index;
@@ -789,9 +921,10 @@ function showCurrent() {
   }
   $('#v-ambient').style.backgroundImage = `url("fp://thumb/${it.id}")`;
   const d = parseDate(it.date);
-  $('#v-date').textContent = d
-    ? `${dayFmt.format(d)} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
-    : 'Date inconnue';
+  $('#v-date').textContent = !d ? 'Date inconnue'
+    : it.precision === 'month' ? `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+      : it.precision === 'day' ? dayFmt.format(d)
+        : `${dayFmt.format(d)} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
   $('#v-meta').textContent = [it.device, it.name, `${state.viewerIndex + 1} / ${state.list.length}`]
     .filter(Boolean).join('  ·  ');
   const picked = state.selected.has(it.id);
@@ -806,7 +939,7 @@ function showCurrent() {
   $('#v-trash').hidden = it.trashed;
   $('#v-show').hidden = it.trashed;
   $('#v-setdate').hidden = !!it.date || it.trashed;
-  $('#v-date-input').value = '';
+  resetDateLists();
   $('#v-prev').disabled = state.viewerIndex <= 0;
   $('#v-next').disabled = state.viewerIndex >= state.list.length - 1;
 }
@@ -954,9 +1087,12 @@ async function toggleFavorite() {
 $('#v-setdate').addEventListener('submit', async (e) => {
   e.preventDefault();
   const it = state.list[state.viewerIndex];
-  const [year, month, day] = $('#v-date-input').value.split('-').map(Number);
-  if (!it || !year) return;
+  const year = +$('#v-year').value;
+  const month = +$('#v-month').value;
+  const day = +$('#v-day').value || null;
+  if (!it || !year || !month) return;
   const res = await window.api.setDate(it.id, { year, month, day });
+  Object.assign(lastDate, { year: String(year), month: String(month) });
   if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
   if (res?.error) { showMessage('Impossible de ranger cette photo', res.error); return; }
   Object.assign(it, res.item);
@@ -1053,7 +1189,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('#modal').hidden) return; // une fenêtre de confirmation a la main
   if ($('#viewer').hidden) return;
   if (e.key === 'Escape') { closeViewer(); return; }
-  if (e.target.tagName === 'INPUT') return;
+  if (['INPUT', 'SELECT'].includes(e.target.tagName)) return;
   const it = state.list[state.viewerIndex];
   if (e.key === '+' || e.key === '=') vzStep(1.6);
   else if (e.key === '-' || e.key === '_') vzStep(1 / 1.6);
@@ -1262,13 +1398,13 @@ $('#f-search').oninput = (e) => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => select({ search: e.target.value }), 200);
 };
-$('#f-from').onchange = (e) => select({ from: e.target.value });
-$('#f-to').onchange = (e) => select({ to: e.target.value });
+const fromPicker = new DatePicker($('#f-from'), (v) => select({ from: v }));
+const toPicker = new DatePicker($('#f-to'), (v) => select({ to: v }), () => state.from);
 $('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: ['duplicates', 'groups'].includes(state.view) ? 'all' : state.view });
 function clearFilters() {
   $('#f-search').value = '';
-  $('#f-from').value = '';
-  $('#f-to').value = '';
+  fromPicker.set('');
+  toPicker.set('');
   document.querySelectorAll('.segmented button').forEach((x) => x.classList.toggle('active', x.dataset.type === 'all'));
   $('#filter-device').value = '';
   select({ search: '', from: '', to: '', favOnly: false, type: 'all', device: '' });

@@ -301,7 +301,35 @@ body.selecting .tile .peek { display: grid; }
 #v-fav.on { color: #f2b8b1; }
 .setdate { display: flex; gap: 10px; align-items: end; padding-right: 14px; margin-right: 4px; border-right: 1px solid rgba(255, 255, 255, .15); }
 .setdate label { display: flex; flex-direction: column; font-size: 13px; color: rgba(255, 255, 255, .65); gap: 4px; }
-.setdate input { padding: 9px 12px; border-radius: 10px; border: 0; color: var(--text); background: #fff; color-scheme: light; }
+.setdate-fields { display: flex; flex-direction: column; gap: 4px; }
+.setdate-title { font-size: 13px; color: rgba(255, 255, 255, .65); }
+.setdate-row { display: flex; gap: 6px; }
+.setdate select { padding: 9px 30px 9px 12px; border-radius: 10px; border: 0; background-position: right 10px center; box-shadow: none; color: var(--text); font: inherit; font-size: 15px; }
+.setdate #v-day { width: 150px; }
+.setdate #v-year { width: 100px; }
+.date-field {
+  padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); font: inherit; min-width: 150px; text-align: left; cursor: pointer; box-shadow: var(--shadow-sm);
+}
+.date-field.empty { color: var(--muted); }
+.date-field:hover { border-color: var(--sage); }
+.datepop {
+  position: fixed; z-index: 60; width: 310px; padding: 14px; border-radius: var(--radius);
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-md);
+}
+.datepop-head { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.datepop-head select { flex: 1; padding: 7px 28px 7px 10px; background-position: right 8px center; font: inherit; font-size: 14px; box-shadow: none; }
+.datepop-head .nav { border: 0; background: transparent; font-size: 22px; width: 30px; height: 30px; border-radius: 50%; color: var(--text); cursor: pointer; }
+.datepop-head .nav:hover { background: var(--sage-mist); }
+.datepop-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+.datepop-grid .dow { font-size: 12px; color: var(--muted); padding: 4px 0; }
+.datepop-grid .day { border: 0; background: transparent; height: 36px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--text); cursor: pointer; }
+.datepop-grid .day:hover { background: var(--sage-mist); }
+.datepop-grid .day.today { box-shadow: inset 0 0 0 1px var(--sage); }
+.datepop-grid .day.selected { background: var(--sage-deep); color: #fff; font-weight: 600; }
+.datepop-foot { display: flex; justify-content: space-between; margin-top: 8px; }
+[data-theme="tricot"] .date-field { border: 2px dashed #f2b8c6; }
+[data-theme="tricot"] .datepop { border: 2px dashed #f2b8c6; border-radius: 22px; background: #fffafc; }
 
 /* ---------- Progression ---------- */
 .modal {
@@ -332,7 +360,7 @@ body.selecting .tile .peek { display: grid; }
   background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
   animation: fade .2s ease;
 }
-.filter-row label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
+.filter-row label, .filter-row .period { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
 .filter-row input[type="date"], .filter-row input[type="search"] {
   padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--text); color-scheme: light;
 }

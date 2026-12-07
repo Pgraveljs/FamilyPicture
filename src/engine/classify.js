@@ -162,23 +162,35 @@ async function classifyInbox(lib, onProgress = () => {}) {
  * Donne une date à la main à une photo (par ex. depuis « À vérifier ») et la range au bon mois.
  * date = { year, month, day, hour?, minute? }
  */
+// Date choisie à la main. Le jour peut être inconnu (vieille photo scannée) : rangée dans le bon mois,
+// affichée « Juillet 2004 », sans faux jour dans le nom du fichier.
 async function setDate(lib, hash, date) {
   const rec = lib.items[hash];
   if (!rec) throw new Error('Photo introuvable');
+  const { year, month } = date;
+  const dayKnown = !!date.day;
+  const maxDay = month >= 1 && month <= 12 ? new Date(year, month, 0).getDate() : 0;
+  if (!Number.isInteger(year) || year < 1800 || year > new Date().getFullYear() + 1
+    || !Number.isInteger(month) || !maxDay || (dayKnown && (date.day < 1 || date.day > maxDay))) {
+    throw new Error('Cette date n’existe pas.');
+  }
   const d = {
-    year: date.year, month: date.month, day: date.day,
+    year, month, day: date.day || 1,
     hour: date.hour ?? 12, minute: date.minute ?? 0, second: 0,
     hasTime: date.hour != null,
   };
   const src = lib.abs(rec.path);
   const ext = path.extname(src).toLowerCase();
-  const stem = path.parse(src).name.replace(/^\d{4}-\d{2}-\d{2}_/, '');
-  const dest = await freeName(path.join(lib.root, monthFolder(d)), baseName(d, stem), ext);
+  const stem = path.parse(src).name.replace(/^\d{4}-\d{2}(-\d{2})?_/, '');
+  const name = dayKnown ? baseName(d, stem) : `${year}-${String(month).padStart(2, '0')}_${stem}`;
+  const dest = await freeName(path.join(lib.root, monthFolder(d)), name, ext);
   await safeMove(src, dest, hash);
   const from = rec.path;
   rec.path = lib.rel(dest);
   rec.date = toIso(d);
   rec.dateSource = 'manuel';
+  if (d.hasTime) delete rec.datePrecision;
+  else rec.datePrecision = dayKnown ? 'day' : 'month';
   await lib.save();
   await lib.log({ action: 'date choisie', from, to: rec.path });
   return rec;

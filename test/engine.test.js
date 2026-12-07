@@ -347,6 +347,21 @@ test('import : deux dossiers « Photos » avec un IMG_0001.JPG différent → le
   assert.equal(s.classes, 2, 'les deux IMG_0001 sont rangées');
 });
 
+test('date choisie sans le jour : rangée dans le bon mois, sans faux jour ; dates impossibles refusées', async () => {
+  fs.mkdirSync(lib.paths.review, { recursive: true });
+  fs.writeFileSync(path.join(lib.paths.review, 'scan.jpg'), JPEG);
+  await syncLibrary(lib);
+  const [id] = Object.keys(lib.items);
+  await assert.rejects(setDate(lib, id, { year: 2023, month: 2, day: 30 }), /n’existe pas/);
+  await assert.rejects(setDate(lib, id, { year: 2023, month: 13 }), /n’existe pas/);
+  await setDate(lib, id, { year: 2004, month: 7 });
+  assert.equal(lib.items[id].path, path.join('2004', '2004-07 Juillet', '2004-07_scan.jpg'));
+  assert.equal(lib.list()[0].precision, 'month');
+  await setDate(lib, id, { year: 2004, month: 7, day: 14 }); // on précise le jour plus tard
+  assert.equal(lib.items[id].path, path.join('2004', '2004-07 Juillet', '2004-07-14_scan.jpg'));
+  assert.equal(lib.list()[0].precision, 'day');
+});
+
 // ---------- Albums (sans copie) ----------
 async function threePhotos() {
   await photo(inbox('a.jpg'), { DateTimeOriginal: '2026:07:01 10:00:00' });
