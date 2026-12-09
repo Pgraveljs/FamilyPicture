@@ -48,7 +48,9 @@ console.log('3/3 Création du .zip…');
 fs.rmSync(ZIP, { force: true });
 const tar = 'C:\\Windows\\System32\\tar.exe'; // outil de Windows, sait faire les .zip
 if (fs.existsSync(tar)) {
-  execFileSync(tar, ['-a', '-c', '-f', ZIP, '-C', STAGE, '.'], { stdio: 'inherit' });
+  // On nomme le contenu un par un : avec « . », les chemins commencent par « ./ »
+  // et l'Explorateur de Windows refuse le .zip (« dossier compressé non valide »).
+  execFileSync(tar, ['-a', '-c', '-f', ZIP, '-C', STAGE, ...fs.readdirSync(STAGE)], { stdio: 'inherit' });
 } else {
   execFileSync('powershell', ['-NoProfile', '-Command',
     `Compress-Archive -Path '${STAGE}\\*' -DestinationPath '${ZIP}'`], { stdio: 'inherit' });
