@@ -328,7 +328,16 @@ function registerSetupIpc() {
     }
     send('setup:copying');
     const targetDir = path.join(dir, APP_DIR_NAME);
-    await fsp.cp(appDir, targetDir, { recursive: true, force: true });
+    // Electron voit app.asar comme un dossier : sans noAsar, la copie le casse (« Invalid package »).
+    const noAsar = process.noAsar;
+    process.noAsar = true;
+    try {
+      await fsp.cp(appDir, targetDir, { recursive: true, force: true });
+    } catch (e) {
+      throw new Error(`Impossible de copier l’application dans ce dossier (${e.code || e.message}). Choisissez un autre dossier.`);
+    } finally {
+      process.noAsar = noAsar;
+    }
     const target = path.join(targetDir, path.basename(exe));
     if (shortcut) createDesktopShortcut(target);
     app.releaseSingleInstanceLock();

@@ -1469,8 +1469,13 @@ function showWelcome(status) {
   $('#w-choose').onclick = async () => {
     $('#w-error').hidden = true;
     const res = await window.api.setupChoose(opts());
-    if (res?.error) fail(res.error);
-    else if (res?.relaunching) $('#w-path').textContent = `${res.root} — redémarrage…`;
+    if (res?.error) {
+      // On revient à l'écran de départ : boutons actifs, dossier proposé au départ.
+      update(status.root, status.warning);
+      $('#w-confirm').disabled = false;
+      $('#w-choose').disabled = false;
+      fail(res.error);
+    } else if (res?.relaunching) $('#w-path').textContent = `${res.root} — redémarrage…`;
     else if (res?.root) update(res.root, res.warning);
   };
 }
