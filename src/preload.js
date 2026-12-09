@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('library:info'),
   list: () => ipcRenderer.invoke('library:list'),
   classify: () => ipcRenderer.invoke('classify:run'),
+  stopClassify: () => ipcRenderer.invoke('classify:stop'),
   importDropped: (files) => ipcRenderer.invoke('import:drop', files.map((f) => webUtils.getPathForFile(f))),
   setFavorite: (id, fav) => ipcRenderer.invoke('item:favorite', id, fav),
   setDate: (id, date) => ipcRenderer.invoke('item:setDate', id, date),

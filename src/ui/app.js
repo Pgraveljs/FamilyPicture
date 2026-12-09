@@ -1203,11 +1203,19 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Classement ----------
 let inboxCount = 0;
+let refreshing = null;
 
-async function refreshInbox() {
+// Une seule vérification à la fois (le dossier « À classer » peut contenir des milliers de fichiers).
+function refreshInbox() {
+  if (!refreshing) refreshing = doRefreshInbox().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function doRefreshInbox() {
   const info = await window.api.info();
   if (!info || info.error) return;
   inboxCount = info.inbox;
+  maybeAutoClassify();
   if (info.duplicates && info.duplicates.count !== state.dups.count) {
     state.dups = info.duplicates;
     $('#count-dups').textContent = state.dups.count ? nf.format(state.dups.count) : '';
@@ -1222,6 +1230,50 @@ async function refreshInbox() {
     ? (inboxCount > 1 ? 'Elles seront rangées' : 'Elle sera rangée') + ' par année et par mois.'
     : 'Glissez des photos sur la fenêtre, ou déposez-les dans « À classer ».';
   $('#btn-classify').hidden = inboxCount === 0;
+}
+
+// ---------- Classement automatique ----------
+// Des photos arrivent dans « À classer » (copiées avec l'Explorateur) : dès que leur nombre ne bouge plus
+// (copie terminée), on les classe. Après un classement, on attend qu'il en arrive d'autres :
+// ce qui reste (arrêté, fichiers encore en copie, erreurs) ne relance pas le classement en boucle.
+let lastSeenCount = -1;
+let handledCount = 0;
+let classifying = false;
+
+function maybeAutoClassify() {
+  const stable = inboxCount > 0 && inboxCount === lastSeenCount;
+  lastSeenCount = inboxCount;
+  if (!stable || inboxCount === handledCount || classifying) return;
+  const busyScreen = ['#modal', '#namebox', '#welcome', '#viewer'].some((s) => !$(s).hidden);
+  if (busyScreen) return; // on attend qu'elle ait fini ce qu'elle fait
+  runClassifyUI();
+}
+
+async function runClassifyUI() {
+  if (classifying) return;
+  classifying = true;
+  let summary;
+  try {
+    summary = await window.api.classify();
+    await afterClassify(summary);
+  } finally {
+    classifying = false;
+    handledCount = inboxCount;
+    lastSeenCount = inboxCount;
+    // Fichiers encore en cours de copie : on réessaie dans une minute.
+    if (summary?.enAttente && !summary.arrete) setTimeout(() => { handledCount = -1; }, 60000);
+  }
+}
+
+// « environ 1 h 20 restantes »
+function remainingText(done, total, startedAt) {
+  const elapsed = (Date.now() - startedAt) / 1000;
+  if (done < 20 || elapsed < 10) return '';
+  const secs = ((total - done) * elapsed) / done;
+  if (secs < 60) return 'moins d’une minute';
+  const min = Math.round(secs / 60);
+  if (min < 60) return `environ ${min} min restantes`;
+  return `environ ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} restantes`;
 }
 
 const BUSY_TEXT = 'Une autre opération est en cours. Réessayez dans quelques secondes.';
@@ -1240,6 +1292,7 @@ function showModal(title) {
   $('#m-close').className = 'btn btn-primary';
   $('#m-close').onclick = closeModal;
   $('#m-cancel').hidden = true;
+  $('#m-cancel').disabled = false;
   $('#m-cancel').textContent = 'Annuler';
 }
 
@@ -1290,8 +1343,9 @@ function showSummary(s) {
       `${s.error} — Vos photos ne sont pas perdues : celles qui n’ont pas été rangées sont toujours dans « À classer ».`);
     return;
   }
+  $('#m-cancel').hidden = true;
   $('#m-close').textContent = 'Voir mes photos';
-  $('#m-title').textContent = 'Classement terminé ✓';
+  $('#m-title').textContent = s.arrete ? 'Classement arrêté' : 'Classement terminé ✓';
   $('#m-bar').style.width = '100%';
   $('#m-count').textContent = '';
   $('#m-file').textContent = '';
@@ -1303,6 +1357,8 @@ function showSummary(s) {
   if (s.doublons) line(`🔁 ${plural(s.doublons, 'doublon mis de côté', 'doublons mis de côté')} (dossier « Doublons »)`);
   if (s.aVerifier) line(`⚠️ ${plural(s.aVerifier, 'photo sans date', 'photos sans date')} : voir « À vérifier »`);
   if (s.ignores) line(`📄 ${plural(s.ignores, 'autre fichier', 'autres fichiers')} (pas des photos) mis dans « Autres fichiers »`);
+  if (s.arrete) line(`⏸ ${plural(s.restants, 'fichier attend', 'fichiers attendent')} dans « À classer ». Cliquez sur « Classer maintenant » pour continuer.`);
+  if (s.enAttente) line(`⏳ ${plural(s.enAttente, 'fichier était', 'fichiers étaient')} encore en cours de copie : ils seront classés tout seuls ensuite.`);
   if (s.erreurs.length) line(`❗ ${plural(s.erreurs.length, 'fichier n’a pas pu être traité', 'fichiers n’ont pas pu être traités')} :`);
   for (const e of s.erreurs.slice(0, 5)) ul.append(el('li', { class: 'err' }, `${e.file} : ${e.message}`));
   if (s.erreurs.length > 5) ul.append(el('li', { class: 'err' }, `… et ${s.erreurs.length - 5} autres`));
@@ -1325,10 +1381,10 @@ async function reloadItems({ keepScroll = false } = {}) {
 async function afterClassify(summary) {
   showSummary(summary);
   if (summary && !summary.busy) await reloadItems();
-  refreshInbox();
+  await refreshInbox(); // nombre à jour : ce qui reste ne relance pas le classement tout seul
 }
 
-$('#btn-classify').onclick = async () => afterClassify(await window.api.classify());
+$('#btn-classify').onclick = () => runClassifyUI();
 $('#btn-open-inbox').onclick = () => window.api.openFolder('inbox');
 window.api.on('duplicates:start', () => showModal('Vérification des doublons…'));
 window.api.on('duplicates:progress', ({ done, total }) => {
@@ -1355,10 +1411,25 @@ window.api.on('library:changed', () => {
   if ($('#viewer').hidden) reloadItems({ keepScroll: true });
   else state.dirty = true;
 });
-window.api.on('classify:start', () => showModal('Classement en cours…'));
+let classifyStartedAt = 0;
+window.api.on('classify:start', () => {
+  classifyStartedAt = Date.now();
+  showModal('Classement en cours…');
+  // Long classement (toute une collection) : on peut l'arrêter, le reste attend dans « À classer ».
+  const stop = $('#m-cancel');
+  stop.textContent = 'Arrêter';
+  stop.disabled = false;
+  stop.hidden = false;
+  stop.onclick = () => {
+    stop.disabled = true;
+    $('#m-title').textContent = 'Arrêt après la photo en cours…';
+    window.api.stopClassify();
+  };
+});
 window.api.on('classify:progress', ({ done, total, file }) => {
   $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
-  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+  const left = remainingText(done, total, classifyStartedAt);
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}${left ? ` · ${left}` : ''}`;
   $('#m-file').textContent = file;
 });
 
@@ -1499,6 +1570,8 @@ async function start() {
   if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
   refreshGroups();
-  setInterval(() => { if (document.hasFocus() && $('#modal').hidden) refreshInbox(); }, 4000);
+  // Même quand la fenêtre n'est pas au premier plan (on copie des photos avec l'Explorateur) :
+  // le classement automatique doit voir arriver les fichiers.
+  setInterval(() => { if ($('#modal').hidden) refreshInbox(); }, 4000);
   window.addEventListener('focus', refreshInbox);
 }

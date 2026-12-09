@@ -85,9 +85,13 @@ async function syncOnFocus() {
 }
 
 // ---------- Classement ----------
+let stopClassify = false;
 async function runClassify(extraErrors = []) {
+  stopClassify = false;
   send('classify:start');
-  const summary = await classifyInbox(lib, throttle((p) => send('classify:progress', p)));
+  const summary = await classifyInbox(lib, throttle((p) => send('classify:progress', p)), {
+    shouldStop: () => stopClassify,
+  });
   summary.erreurs.unshift(...extraErrors);
   return summary;
 }
@@ -127,6 +131,7 @@ function registerIpc() {
     return { items: lib.list(), albums: lib.albumList(), notice };
   });
   safeHandle('classify:run', () => exclusive(() => runClassify()));
+  safeHandle('classify:stop', () => { stopClassify = true; });
   safeHandle('import:drop', (_e, paths) => exclusive(() => importDropped(paths)));
 
   safeHandle('item:favorite', async (_e, id, fav) => {

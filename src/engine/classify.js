@@ -66,10 +66,11 @@ async function removeEmptyDirs(dir, keep) {
 /**
  * Classe tout le contenu du dossier « À classer ».
  * onProgress({ done, total, file, status }) est appelé après chaque fichier.
- * Renvoie un résumé { classes, doublons, aVerifier, ignores, erreurs: [] }.
+ * shouldStop() : si elle renvoie vrai, on s'arrête après le fichier en cours (le reste attend dans « À classer »).
+ * Renvoie un résumé { classes, doublons, aVerifier, ignores, enAttente, arrete, restants, erreurs: [] }.
  */
-async function classifyInbox(lib, onProgress = () => {}) {
-  const summary = { classes: 0, doublons: 0, aVerifier: 0, ignores: 0, erreurs: [] };
+async function classifyInbox(lib, onProgress = () => {}, { shouldStop = () => false } = {}) {
+  const summary = { classes: 0, doublons: 0, aVerifier: 0, ignores: 0, enAttente: 0, arrete: false, restants: 0, erreurs: [] };
   const batch = stamp();
 
   const files = [];
@@ -84,6 +85,11 @@ async function classifyInbox(lib, onProgress = () => {}) {
 
   let done = 0;
   for (const file of files) {
+    if (shouldStop()) {
+      summary.arrete = true;
+      summary.restants = files.length - done;
+      break;
+    }
     let status;
     try {
       const type = mediaType(file);
@@ -136,6 +142,7 @@ async function classifyInbox(lib, onProgress = () => {}) {
             type,
             date: found ? toIso(found.date) : null,
             dateSource: found ? found.source : null,
+            ...(found && !found.date.hasTime ? { datePrecision: 'day' } : {}), // jour connu, pas l'heure
             make: tags.Make || null,
             model: tags.Model || null,
             added: new Date().toISOString(),
@@ -145,8 +152,14 @@ async function classifyInbox(lib, onProgress = () => {}) {
         }
       }
     } catch (e) {
-      summary.erreurs.push({ file: path.relative(lib.paths.inbox, file), message: e.message });
-      status = 'erreur';
+      if (e.code === 'EBUSY' || e.code === 'EPERM') {
+        // Fichier encore ouvert (copie de Windows pas finie) : il reste dans « À classer », classé au prochain passage.
+        summary.enAttente++;
+        status = 'en attente';
+      } else {
+        summary.erreurs.push({ file: path.relative(lib.paths.inbox, file), message: e.message });
+        status = 'erreur';
+      }
     }
     done++;
     if (done % 25 === 0) await lib.save(); // sauvegarde régulière de l'index

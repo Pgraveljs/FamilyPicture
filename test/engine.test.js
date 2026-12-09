@@ -362,6 +362,37 @@ test('date choisie sans le jour : rangée dans le bon mois, sans faux jour ; dat
   assert.equal(lib.list()[0].precision, 'day');
 });
 
+test('classement arrêté en cours de route : le reste attend dans « À classer », puis reprend', async () => {
+  for (let i = 1; i <= 5; i++) await photo(inbox(`p${i}.jpg`), { DateTimeOriginal: `2025:03:0${i} 10:00:00` });
+  let seen = 0;
+  const s1 = await classifyInbox(lib, () => { seen++; }, { shouldStop: () => seen >= 2 });
+  assert.equal(s1.arrete, true);
+  assert.equal(s1.classes, 2);
+  assert.equal(s1.restants, 3);
+  assert.equal(filesIn(lib.paths.inbox).length, 3);
+  const s2 = await classifyInbox(lib);
+  assert.equal(s2.classes, 3);
+  assert.equal(s2.arrete, false);
+  assert.equal(Object.keys(lib.items).length, 5);
+});
+
+test('dates à la française dans le nom (appareil jamais réglé) : jour-mois-année', async () => {
+  const cases = { '05-04-2008 (1).jpg': [2008, 4, 5], '25.12.2010.jpg': [2010, 12, 25], '04-25-2008.jpg': [2008, 4, 25] };
+  for (const [name, [y, m, d]] of Object.entries(cases)) {
+    const r = fromFileName(name);
+    assert.deepEqual([r.year, r.month, r.day, r.hasTime], [y, m, d, false], name);
+  }
+  assert.equal(fromFileName('31-02-2008.jpg'), null);
+  assert.equal(fromFileName('13-13-2008.jpg'), null);
+  // Horloge jamais réglée (EXIF à zéro) : c'est le nom qui donne la date.
+  await photo(inbox('05-04-2008 (1).jpg'), { DateTimeOriginal: '0000:00:00 00:00:00' });
+  const sum = await classifyInbox(lib);
+  assert.equal(sum.classes, 1);
+  const [item] = lib.list();
+  assert.equal(item.date.slice(0, 10), '2008-04-05');
+  assert.equal(item.precision, 'day');
+});
+
 // ---------- Albums (sans copie) ----------
 async function threePhotos() {
   await photo(inbox('a.jpg'), { DateTimeOriginal: '2026:07:01 10:00:00' });

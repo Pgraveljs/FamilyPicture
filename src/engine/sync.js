@@ -98,6 +98,7 @@ async function syncLibrary(lib, { onStart = () => {}, onProgress = () => {} } = 
           type,
           date: date ? toIso(date) : null,
           dateSource: date ? (found ? found.source : 'dossier') : null,
+          ...(date && found && !found.date.hasTime ? { datePrecision: 'day' } : {}),
           make: tags.Make || null,
           model: tags.Model || null,
           added: new Date().toISOString(),

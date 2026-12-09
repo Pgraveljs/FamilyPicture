@@ -35,9 +35,25 @@ function fromExif(value, { utc = false } = {}) {
 // IMG-20230512-WA0001 (WhatsApp), Screenshot_2023-05-12-15-30-22, 2023-05-12 15.30.22 ...
 const NAME_RE = /(?<!\d)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[ _T-]?([01]\d|2[0-3])[-_.:h]?([0-5]\d)[-_.:m]?([0-5]\d))?/;
 
+// Dates à la française dans le nom : 05-04-2008.jpg, 25.12.2010 (2).jpg = jour-mois-année.
+// (Appareils dont l'horloge n'a jamais été réglée, photos renommées à la main.)
+// Si le premier nombre ne peut pas être un jour mais le second oui (04-25-2008), c'est l'ordre américain.
+const DMY_RE = /(?<!\d)(\d{1,2})[-_.](\d{1,2})[-_.]((?:19|20)\d{2})(?!\d)/;
+
+function fromDayMonthYear(name) {
+  const m = DMY_RE.exec(name);
+  if (!m) return null;
+  let day = +m[1];
+  let month = +m[2];
+  if (month > 12 && day <= 12) [day, month] = [month, day];
+  const d = { year: +m[3], month, day, hour: 12, minute: 0, second: 0, hasTime: false };
+  if (!isPlausible(d) || day > new Date(d.year, month, 0).getDate()) return null;
+  return d;
+}
+
 function fromFileName(file) {
   const m = NAME_RE.exec(path.basename(file));
-  if (!m) return null;
+  if (!m) return fromDayMonthYear(path.basename(file));
   const d = {
     year: +m[1], month: +m[2], day: +m[3],
     hour: m[4] ? +m[4] : 0, minute: m[5] ? +m[5] : 0, second: m[6] ? +m[6] : 0,
