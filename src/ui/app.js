@@ -1230,6 +1230,9 @@ async function doRefreshInbox() {
     ? (inboxCount > 1 ? 'Elles seront rangées' : 'Elle sera rangée') + ' par année et par mois.'
     : 'Glissez des photos sur la fenêtre, ou déposez-les dans « À classer ».';
   $('#btn-classify').hidden = inboxCount === 0;
+  const waiting = inboxCount > 0 && inboxCount !== handledCount && !classifying;
+  $('#inbox-spin').hidden = !waiting;
+  if (waiting) $('#inbox-sub').textContent = 'Copie en cours… Le classement commencera tout seul.';
 }
 
 // ---------- Classement automatique ----------
@@ -1280,6 +1283,7 @@ const BUSY_TEXT = 'Une autre opération est en cours. Réessayez dans quelques s
 
 function showModal(title) {
   $('#modal').hidden = false;
+  $('#m-spin').hidden = false; // ça travaille (caché pour les messages et les résumés)
   $('#m-bar').parentElement.hidden = false;
   $('#m-count').hidden = false;
   $('#m-file').hidden = false;
@@ -1326,6 +1330,7 @@ function confirmDialog(title, text, okLabel, danger = false) {
 // Message simple dans la fenêtre centrale, avec un bouton pour la fermer.
 function showMessage(title, text) {
   showModal(title);
+  $('#m-spin').hidden = true;
   $('#m-bar').parentElement.hidden = true;
   $('#m-count').hidden = true;
   $('#m-file').hidden = true;
@@ -1344,6 +1349,7 @@ function showSummary(s) {
     return;
   }
   $('#m-cancel').hidden = true;
+  $('#m-spin').hidden = true;
   $('#m-close').textContent = 'Voir mes photos';
   $('#m-title').textContent = s.arrete ? 'Classement arrêté' : 'Classement terminé ✓';
   $('#m-bar').style.width = '100%';
@@ -1415,6 +1421,7 @@ let classifyStartedAt = 0;
 window.api.on('classify:start', () => {
   classifyStartedAt = Date.now();
   showModal('Classement en cours…');
+  $('#m-count').textContent = 'Préparation…'; // liste des fichiers avant la première photo
   // Long classement (toute une collection) : on peut l'arrêter, le reste attend dans « À classer ».
   const stop = $('#m-cancel');
   stop.textContent = 'Arrêter';
@@ -1566,6 +1573,11 @@ window.api.on('setup:copying', () => {
 
 async function start() {
   $('#title').textContent = 'Chargement…';
+  $('#grid').hidden = true;
+  $('#empty').hidden = false;
+  $('#empty').replaceChildren(el('div', { class: 'loading' },
+    el('span', { class: 'spinner big', 'aria-hidden': 'true' }),
+    el('p', {}, 'Chargement de vos photos…')));
   const res = await reloadItems();
   if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();

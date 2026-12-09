@@ -24,7 +24,7 @@
 
     <section id="inbox-card" class="inbox-card">
       <div class="inbox-text">
-        <strong id="inbox-title">Rien à classer</strong>
+        <strong id="inbox-title-row"><span class="spinner small" id="inbox-spin" hidden aria-hidden="true"></span><span id="inbox-title">Rien à classer</span></strong>
         <span id="inbox-sub">Déposez des photos dans « À classer »</span>
       </div>
       <button id="btn-classify" class="btn btn-primary" hidden>Classer maintenant</button>
@@ -151,7 +151,10 @@
   <!-- Fenêtre de progression du classement -->
   <div id="modal" class="modal" hidden>
     <div class="modal-box">
-      <h2 id="m-title">Classement en cours…</h2>
+      <div class="m-head">
+        <span class="spinner" id="m-spin" aria-hidden="true"></span>
+        <h2 id="m-title">Classement en cours…</h2>
+      </div>
       <div class="progress"><div id="m-bar"></div></div>
       <p id="m-count" class="muted"></p>
       <p id="m-file" class="muted small"></p>
