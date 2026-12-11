@@ -8,7 +8,7 @@ const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
 const { trashItem, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
 const { groupName, listGroups, checkDestination, copyToFolder, groupDir, deleteGroup } = require('./engine/regroupements');
-const { createHandler } = require('./media-server');
+const { createHandler, startPrewarm } = require('./media-server');
 
 // Une seule fenêtre de l'app à la fois : deux copies écriraient l'index en même temps.
 if (!app.requestSingleInstanceLock()) {
@@ -373,6 +373,7 @@ app.whenReady().then(async () => {
   const root = path.resolve(libraryRoot());
   ready = new Promise((r) => { releaseReady = r; });
   protocol.handle('fp', createHandler(() => lib));
+  startPrewarm(() => lib, () => busy);
   registerIpc();
   registerSetupIpc();
 
