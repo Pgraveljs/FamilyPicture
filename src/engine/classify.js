@@ -177,7 +177,18 @@ async function classifyInbox(lib, onProgress = () => {}, { shouldStop = () => fa
  */
 // Date choisie à la main. Le jour peut être inconnu (vieille photo scannée) : rangée dans le bon mois,
 // affichée « Juillet 2004 », sans faux jour dans le nom du fichier.
-async function setDate(lib, hash, date) {
+// Nom choisi par la personne : on retire ce que Windows refuse dans un nom de fichier.
+function cleanFileName(name) {
+  return String(name || '')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '')
+    .slice(0, 60);
+}
+
+// opts.name : nouveau nom (sans la date ni l'extension). opts.save = false : enregistrer plus tard.
+async function setDate(lib, hash, date, opts = {}) {
   const rec = lib.items[hash];
   if (!rec) throw new Error('Photo introuvable');
   const { year, month } = date;
@@ -194,7 +205,7 @@ async function setDate(lib, hash, date) {
   };
   const src = lib.abs(rec.path);
   const ext = path.extname(src).toLowerCase();
-  const stem = path.parse(src).name.replace(/^\d{4}-\d{2}(-\d{2})?_/, '');
+  const stem = cleanFileName(opts.name) || path.parse(src).name.replace(/^\d{4}-\d{2}(-\d{2})?_/, '');
   const name = dayKnown ? baseName(d, stem) : `${year}-${String(month).padStart(2, '0')}_${stem}`;
   const dest = await freeName(path.join(lib.root, monthFolder(d)), name, ext);
   await safeMove(src, dest, hash);
@@ -204,9 +215,37 @@ async function setDate(lib, hash, date) {
   rec.dateSource = 'manuel';
   if (d.hasTime) delete rec.datePrecision;
   else rec.datePrecision = dayKnown ? 'day' : 'month';
-  await lib.save();
+  if (opts.save !== false) await lib.save();
   await lib.log({ action: 'date choisie', from, to: rec.path });
   return rec;
 }
 
-module.exports = { classifyInbox, setDate, exiftool, readTags, safeMove, freeName, stamp };
+/**
+ * Même date pour tout un lot. Avec un nom : « Noël 01 », « Noël 02 »… dans l'ordre reçu.
+ * Une photo qui pose problème n'arrête pas les autres. Renvoie { done: [ids], errors: [{ id, message }] }.
+ */
+async function setDateMany(lib, ids, date, { name = '', onProgress = () => {} } = {}) {
+  const base = cleanFileName(name);
+  const width = Math.max(2, String(ids.length).length);
+  const done = [];
+  const errors = [];
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const rec = lib.items[id];
+    onProgress({ done: i, total: ids.length, file: rec ? path.basename(rec.path) : '' });
+    try {
+      if (!rec || rec.trashed) throw new Error('Photo introuvable');
+      const stem = base && ids.length > 1 ? `${base} ${String(i + 1).padStart(width, '0')}` : base;
+      await setDate(lib, id, date, { name: stem, save: false });
+      done.push(id);
+    } catch (e) {
+      errors.push({ id, message: e.message });
+      if (e.message === 'Cette date n’existe pas.') break; // inutile d'essayer les suivantes
+    }
+  }
+  await lib.save();
+  onProgress({ done: ids.length, total: ids.length, file: '' });
+  return { done, errors };
+}
+
+module.exports = { classifyInbox, setDate, setDateMany, cleanFileName, exiftool, readTags, safeMove, freeName, stamp };

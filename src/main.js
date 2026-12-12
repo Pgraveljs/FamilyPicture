@@ -3,10 +3,10 @@ const path = require('path');
 const fsp = require('fs/promises');
 const { app, BrowserWindow, ipcMain, protocol, shell, dialog } = require('electron');
 const { Library } = require('./engine/library');
-const { classifyInbox, setDate, exiftool } = require('./engine/classify');
+const { classifyInbox, setDate, setDateMany, exiftool } = require('./engine/classify');
 const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
-const { trashItem, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
+const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
 const { groupName, listGroups, checkDestination, copyToFolder, groupDir, deleteGroup } = require('./engine/regroupements');
 const { createHandler, startPrewarm } = require('./media-server');
 
@@ -173,6 +173,13 @@ function registerIpc() {
     await setDate(lib, id, date);
     return { item: lib.list().find((i) => i.id === id) };
   }));
+  // Lots : une date pour plusieurs photos (et un nom, si on veut), ou la corbeille.
+  safeHandle('items:setDate', (_e, ids, date, name) => exclusive(async () => {
+    const res = await setDateMany(lib, ids, date, { name, onProgress: throttle((p) => send('batch:progress', p)) });
+    const changed = new Set(res.done);
+    return { ...res, items: lib.list().filter((i) => changed.has(i.id)) };
+  }));
+  safeHandle('items:trash', (_e, ids) => exclusive(() => trashMany(lib, ids, throttle((p) => send('batch:progress', p)))));
   safeHandle('item:show', (_e, id) => {
     if (lib.items[id]) shell.showItemInFolder(lib.abs(lib.items[id].path));
   });

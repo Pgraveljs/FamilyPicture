@@ -6,10 +6,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Library } = require('../src/engine/library');
-const { classifyInbox, setDate, exiftool } = require('../src/engine/classify');
+const { classifyInbox, setDate, setDateMany, cleanFileName, exiftool } = require('../src/engine/classify');
 const { syncLibrary } = require('../src/engine/sync');
 const { importPaths } = require('../src/engine/import');
-const { trashItem, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
+const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
 const { fromFileName } = require('../src/engine/dates');
 const { groupName, listGroups, checkDestination, copyToFolder, deleteGroup } = require('../src/engine/regroupements');
 
@@ -494,4 +494,43 @@ test('regroupement temporaire : destinations refusées dans les dossiers rangés
   assert.equal(checkDestination(lib, path.join(tmp, 'Clé USB', 'Vacances')), null);
   assert.equal(groupName('  ...  '), '');
   assert.equal(groupName('CON'), 'CON (regroupement)');
+});
+
+test('lot de photos à vérifier : même date, renommées « Noël 01, 02… » dans l’ordre', async () => {
+  fs.mkdirSync(lib.paths.review, { recursive: true });
+  for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(lib.paths.review, `scan_${n}.jpg`), Buffer.concat([JPEG, Buffer.from(n)]));
+  await syncLibrary(lib);
+  const ids = ['a', 'b', 'c'].map((n) => Object.keys(lib.items).find((id) => lib.items[id].path.endsWith(`scan_${n}.jpg`)));
+  const res = await setDateMany(lib, ids, { year: 1987, month: 12 }, { name: '  Noël chez mamie?  ' });
+  assert.equal(res.done.length, 3);
+  assert.deepEqual(res.errors, []);
+  const dir = path.join('1987', '1987-12 Décembre');
+  assert.equal(lib.items[ids[0]].path, path.join(dir, '1987-12_Noël chez mamie 01.jpg'));
+  assert.equal(lib.items[ids[2]].path, path.join(dir, '1987-12_Noël chez mamie 03.jpg'));
+  assert.equal(filesIn(lib.paths.review).length, 0);
+  // Sans nom : les noms restent, la date passe devant.
+  fs.writeFileSync(path.join(lib.paths.review, 'vieux.jpg'), Buffer.concat([JPEG, Buffer.from('d')]));
+  await syncLibrary(lib);
+  const d = Object.keys(lib.items).find((id) => lib.items[id].path.endsWith('vieux.jpg'));
+  await setDateMany(lib, [d], { year: 1990, month: 6, day: 2 });
+  assert.equal(lib.items[d].path, path.join('1990', '1990-06 Juin', '1990-06-02_vieux.jpg'));
+  // Date impossible : rien n'est déplacé.
+  const bad = await setDateMany(lib, ids, { year: 1990, month: 2, day: 31 });
+  assert.equal(bad.done.length, 0);
+  assert.ok(lib.items[ids[0]].path.startsWith('1987'));
+  assert.equal(cleanFileName('a/b:c*  . '), 'a b c');
+});
+
+test('mode effacer : un lot mis à la corbeille d’un coup, puis remis en place', async () => {
+  await photo(inbox('un.jpg'), { DateTimeOriginal: '2020:01:01 10:00:00' });
+  await photo(inbox('deux.jpg'), { DateTimeOriginal: '2020:01:02 10:00:00' });
+  await classifyInbox(lib);
+  const ids = Object.keys(lib.items);
+  const res = await trashMany(lib, [...ids, 'inconnue']);
+  assert.equal(res.ids.length, 2);
+  assert.equal(res.errors.length, 1);
+  assert.ok(ids.every((id) => lib.items[id].trashed));
+  assert.equal(filesIn(path.join(lib.root, '2020')).length, 0);
+  await restoreItem(lib, ids[0]);
+  assert.ok(!lib.items[ids[0]].trashed);
 });

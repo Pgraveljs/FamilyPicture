@@ -629,3 +629,20 @@ body.selecting .tile .peek { display: grid; }
 .theme-label svg { flex: none; color: var(--sage); }
 [data-theme="tricot"] .month-btn.active { --patch: #f7b9c9; }
 [data-theme="tricot"] .zoom input { accent-color: var(--sage-deep); }
+
+/* ---------- Une date pour un lot ---------- */
+.db-dates { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.db-label { font-weight: 600; }
+.db-row { display: flex; gap: 8px; }
+.db-row select { flex: 1; padding: 11px 30px 11px 12px; border-radius: 12px; font: inherit; font-size: 16px; }
+.db-row #db-day { flex: 1.3; }
+.db-opt { font-weight: 400; }
+#db-preview { margin: 4px 0 8px; min-height: 1.4em; }
+
+/* ---------- Mode « Effacer des photos » ---------- */
+body.deleting .tile.picked { outline-color: #c97a70; }
+body.deleting .tile.picked .pick { background: #b4645a; }
+body.deleting .tile.picked .pick::before { content: "✕"; }
+body.deleting .tile.picked img { opacity: .55; }
+body.deleting .selbar { background: #fbefed; }
+[data-theme="tricot"] body.deleting .selbar { border-color: #e9a29a; }
