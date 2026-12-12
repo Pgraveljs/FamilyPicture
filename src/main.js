@@ -38,6 +38,35 @@ function libraryRoot() {
   return process.env.FP_LIBRARY || path.join(__dirname, '..', 'test-library');
 }
 
+// Après « Choisir un autre dossier », la nouvelle copie efface l'ancienne (celle sortie du .zip).
+// Prudence : on n'efface que le dossier « Application » de l'ancienne copie, et seulement s'il
+// contient bien cette application ; les fichiers du .zip à côté (lanceur, mode d'emploi) aussi.
+// Le dossier qui les contenait est retiré seulement s'il est vide : on ne touche à rien d'autre.
+const OLD_COPY_FLAG = '--retirer-ancienne-copie';
+const ZIP_EXTRAS = ['Ouvrir Photos de famille.cmd', 'LISEZ-MOI - Photos de famille.txt'];
+
+async function removeOldCopy(oldDir) {
+  // original-fs : le fs sans la magie d'Electron, qui voit app.asar comme un dossier.
+  const ofs = require('original-fs');
+  const exeName = path.basename(process.execPath);
+  const here = path.dirname(process.execPath).toLowerCase();
+  const dir = path.resolve(oldDir);
+  const low = dir.toLowerCase();
+  if (!path.isAbsolute(oldDir) || path.basename(dir).toLowerCase() !== APP_DIR_NAME.toLowerCase()) return;
+  if (low === here || here.startsWith(low + path.sep) || low.startsWith(here + path.sep)) return;
+  if (!ofs.existsSync(path.join(dir, exeName)) || !ofs.existsSync(path.join(dir, 'resources', 'app.asar'))) return;
+  // L'ancienne copie est en train de se fermer : ses fichiers peuvent être encore occupés.
+  for (let i = 0; i < 40; i++) {
+    try { await ofs.promises.rm(dir, { recursive: true, force: true }); break; } catch {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  if (ofs.existsSync(dir)) return; // pas réussi (disque protégé…) : tant pis, rien de grave
+  const parent = path.dirname(dir);
+  for (const name of ZIP_EXTRAS) await ofs.promises.rm(path.join(parent, name), { force: true }).catch(() => {});
+  await ofs.promises.rmdir(parent).catch(() => {}); // seulement s'il est vide
+}
+
 let lib = null;
 let win = null;
 let ready = null; // promesse : première synchronisation terminée
@@ -346,7 +375,7 @@ function registerSetupIpc() {
     const target = path.join(targetDir, path.basename(exe));
     if (shortcut) createDesktopShortcut(target);
     app.releaseSingleInstanceLock();
-    require('child_process').spawn(target, [], { detached: true, stdio: 'ignore' }).unref();
+    require('child_process').spawn(target, [OLD_COPY_FLAG, appDir], { detached: true, stdio: 'ignore' }).unref();
     setTimeout(() => app.quit(), 300);
     return { relaunching: true, root: dir };
   });
@@ -376,6 +405,8 @@ app.whenReady().then(async () => {
   startPrewarm(() => lib, () => busy);
   registerIpc();
   registerSetupIpc();
+  const flag = process.argv.indexOf(OLD_COPY_FLAG);
+  if (app.isPackaged && flag > 0 && process.argv[flag + 1]) removeOldCopy(process.argv[flag + 1]).catch(() => {});
 
   if (await Library.exists(root)) {
     // Bibliothèque déjà là : on l'ouvre directement.
