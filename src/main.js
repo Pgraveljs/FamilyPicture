@@ -3,12 +3,12 @@ const path = require('path');
 const fsp = require('fs/promises');
 const { app, BrowserWindow, ipcMain, protocol, shell, dialog } = require('electron');
 const { Library } = require('./engine/library');
-const { classifyInbox, setDate, exiftool } = require('./engine/classify');
+const { classifyInbox, setDate, setDateMany, exiftool } = require('./engine/classify');
 const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
-const { trashItem, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
+const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
 const { groupName, listGroups, checkDestination, copyToFolder, groupDir, deleteGroup } = require('./engine/regroupements');
-const { createHandler } = require('./media-server');
+const { createHandler, startPrewarm } = require('./media-server');
 
 // Une seule fenêtre de l'app à la fois : deux copies écriraient l'index en même temps.
 if (!app.requestSingleInstanceLock()) {
@@ -36,6 +36,35 @@ function libraryRoot() {
     return path.basename(appDir).toLowerCase() === APP_DIR_NAME.toLowerCase() ? path.dirname(appDir) : appDir;
   }
   return process.env.FP_LIBRARY || path.join(__dirname, '..', 'test-library');
+}
+
+// Après « Choisir un autre dossier », la nouvelle copie efface l'ancienne (celle sortie du .zip).
+// Prudence : on n'efface que le dossier « Application » de l'ancienne copie, et seulement s'il
+// contient bien cette application ; les fichiers du .zip à côté (lanceur, mode d'emploi) aussi.
+// Le dossier qui les contenait est retiré seulement s'il est vide : on ne touche à rien d'autre.
+const OLD_COPY_FLAG = '--retirer-ancienne-copie';
+const ZIP_EXTRAS = ['Ouvrir Photos de famille.cmd', 'LISEZ-MOI - Photos de famille.txt'];
+
+async function removeOldCopy(oldDir) {
+  // original-fs : le fs sans la magie d'Electron, qui voit app.asar comme un dossier.
+  const ofs = require('original-fs');
+  const exeName = path.basename(process.execPath);
+  const here = path.dirname(process.execPath).toLowerCase();
+  const dir = path.resolve(oldDir);
+  const low = dir.toLowerCase();
+  if (!path.isAbsolute(oldDir) || path.basename(dir).toLowerCase() !== APP_DIR_NAME.toLowerCase()) return;
+  if (low === here || here.startsWith(low + path.sep) || low.startsWith(here + path.sep)) return;
+  if (!ofs.existsSync(path.join(dir, exeName)) || !ofs.existsSync(path.join(dir, 'resources', 'app.asar'))) return;
+  // L'ancienne copie est en train de se fermer : ses fichiers peuvent être encore occupés.
+  for (let i = 0; i < 40; i++) {
+    try { await ofs.promises.rm(dir, { recursive: true, force: true }); break; } catch {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  if (ofs.existsSync(dir)) return; // pas réussi (disque protégé…) : tant pis, rien de grave
+  const parent = path.dirname(dir);
+  for (const name of ZIP_EXTRAS) await ofs.promises.rm(path.join(parent, name), { force: true }).catch(() => {});
+  await ofs.promises.rmdir(parent).catch(() => {}); // seulement s'il est vide
 }
 
 let lib = null;
@@ -85,9 +114,13 @@ async function syncOnFocus() {
 }
 
 // ---------- Classement ----------
+let stopClassify = false;
 async function runClassify(extraErrors = []) {
+  stopClassify = false;
   send('classify:start');
-  const summary = await classifyInbox(lib, throttle((p) => send('classify:progress', p)));
+  const summary = await classifyInbox(lib, throttle((p) => send('classify:progress', p)), {
+    shouldStop: () => stopClassify,
+  });
   summary.erreurs.unshift(...extraErrors);
   return summary;
 }
@@ -127,6 +160,7 @@ function registerIpc() {
     return { items: lib.list(), albums: lib.albumList(), notice };
   });
   safeHandle('classify:run', () => exclusive(() => runClassify()));
+  safeHandle('classify:stop', () => { stopClassify = true; });
   safeHandle('import:drop', (_e, paths) => exclusive(() => importDropped(paths)));
 
   safeHandle('item:favorite', async (_e, id, fav) => {
@@ -139,6 +173,13 @@ function registerIpc() {
     await setDate(lib, id, date);
     return { item: lib.list().find((i) => i.id === id) };
   }));
+  // Lots : une date pour plusieurs photos (et un nom, si on veut), ou la corbeille.
+  safeHandle('items:setDate', (_e, ids, date, name) => exclusive(async () => {
+    const res = await setDateMany(lib, ids, date, { name, onProgress: throttle((p) => send('batch:progress', p)) });
+    const changed = new Set(res.done);
+    return { ...res, items: lib.list().filter((i) => changed.has(i.id)) };
+  }));
+  safeHandle('items:trash', (_e, ids) => exclusive(() => trashMany(lib, ids, throttle((p) => send('batch:progress', p)))));
   safeHandle('item:show', (_e, id) => {
     if (lib.items[id]) shell.showItemInFolder(lib.abs(lib.items[id].path));
   });
@@ -328,11 +369,20 @@ function registerSetupIpc() {
     }
     send('setup:copying');
     const targetDir = path.join(dir, APP_DIR_NAME);
-    await fsp.cp(appDir, targetDir, { recursive: true, force: true });
+    // Electron voit app.asar comme un dossier : sans noAsar, la copie le casse (« Invalid package »).
+    const noAsar = process.noAsar;
+    process.noAsar = true;
+    try {
+      await fsp.cp(appDir, targetDir, { recursive: true, force: true });
+    } catch (e) {
+      throw new Error(`Impossible de copier l’application dans ce dossier (${e.code || e.message}). Choisissez un autre dossier.`);
+    } finally {
+      process.noAsar = noAsar;
+    }
     const target = path.join(targetDir, path.basename(exe));
     if (shortcut) createDesktopShortcut(target);
     app.releaseSingleInstanceLock();
-    require('child_process').spawn(target, [], { detached: true, stdio: 'ignore' }).unref();
+    require('child_process').spawn(target, [OLD_COPY_FLAG, appDir], { detached: true, stdio: 'ignore' }).unref();
     setTimeout(() => app.quit(), 300);
     return { relaunching: true, root: dir };
   });
@@ -359,8 +409,11 @@ app.whenReady().then(async () => {
   const root = path.resolve(libraryRoot());
   ready = new Promise((r) => { releaseReady = r; });
   protocol.handle('fp', createHandler(() => lib));
+  startPrewarm(() => lib, () => busy);
   registerIpc();
   registerSetupIpc();
+  const flag = process.argv.indexOf(OLD_COPY_FLAG);
+  if (app.isPackaged && flag > 0 && process.argv[flag + 1]) removeOldCopy(process.argv[flag + 1]).catch(() => {});
 
   if (await Library.exists(root)) {
     // Bibliothèque déjà là : on l'ouvre directement.

@@ -77,6 +77,27 @@ On peut fermer l'application en cours de route : le classement reprend propremen
    - Dans la grande visionneuse, le bouton **☐ Choisir** (ou la barre d'espace) fonctionne aussi.
 3. Dans la barre du bas, choisissez quoi en faire : **Ajouter à un album** ou **📤 Copier pour exporter**.
 
+## Donner une date à plusieurs photos d'un coup
+
+Pratique pour une pile de photos scannées, rangées dans **⚠️ À vérifier** parce qu'elles n'ont pas de date.
+
+1. Allez dans **⚠️ À vérifier**, puis cliquez sur **☑ Choisir des photos**.
+2. Cliquez sur les photos du même moment (Maj + clic pour une série).
+3. Cliquez sur **📅 Donner une date…**, puis choisissez le mois et l'année. Le jour est facultatif.
+4. Si vous voulez, écrivez un **nouveau nom**, par exemple « Noël chez mamie ». Les fichiers s'appelleront alors
+   `1987-12_Noël chez mamie 01.jpg`, `… 02.jpg`, dans l'ordre de l'écran. Sans nouveau nom, ils gardent leur nom, avec la date devant.
+5. Cliquez sur **Ranger à cette date** : les photos vont dans le dossier de ce mois-là.
+
+Le bouton existe aussi dans **Toutes les photos**, pour corriger une mauvaise date.
+
+## Effacer des photos rapidement
+
+1. Cliquez sur **🗑 Effacer des photos**, sous le titre (dans **Toutes les photos** ou **⚠️ À vérifier**).
+2. Cliquez sur les photos à effacer : elles sont marquées d'une croix ✕ rouge.
+3. Cliquez sur **Mettre à la corbeille**, puis confirmez.
+
+Les photos vont dans la **Corbeille** de l'application. On peut les remettre en place tant que la corbeille n'est pas vidée.
+
 ## Albums : regrouper par thème, sans copier
 
 Un album regroupe des photos sous un thème (« Vacances Gaspésie 2026 », « Noël », « Emilie »…) pour les retrouver d'un coup d'œil.

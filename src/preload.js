@@ -8,12 +8,15 @@ contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('library:info'),
   list: () => ipcRenderer.invoke('library:list'),
   classify: () => ipcRenderer.invoke('classify:run'),
+  stopClassify: () => ipcRenderer.invoke('classify:stop'),
   importDropped: (files) => ipcRenderer.invoke('import:drop', files.map((f) => webUtils.getPathForFile(f))),
   setFavorite: (id, fav) => ipcRenderer.invoke('item:favorite', id, fav),
   setDate: (id, date) => ipcRenderer.invoke('item:setDate', id, date),
   showInFolder: (id) => ipcRenderer.invoke('item:show', id),
   openExternal: (id) => ipcRenderer.invoke('item:openExternal', id),
   trash: (id) => ipcRenderer.invoke('item:trash', id),
+  trashMany: (ids) => ipcRenderer.invoke('items:trash', ids),
+  setDateMany: (ids, date, name) => ipcRenderer.invoke('items:setDate', ids, date, name),
   restore: (id) => ipcRenderer.invoke('item:restore', id),
   emptyTrash: () => ipcRenderer.invoke('trash:empty'),
   deleteDuplicates: () => ipcRenderer.invoke('duplicates:delete'),
@@ -30,7 +33,7 @@ contextBridge.exposeInMainWorld('api', {
     const allowed = [
       'classify:start', 'classify:progress', 'import:copying', 'import:progress',
       'sync:start', 'sync:progress', 'sync:end', 'library:changed', 'setup:copying',
-      'duplicates:start', 'duplicates:progress', 'groups:start', 'groups:progress', 'groups:deleting',
+      'duplicates:start', 'duplicates:progress', 'groups:start', 'groups:progress', 'groups:deleting', 'batch:progress',
     ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },

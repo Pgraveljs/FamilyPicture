@@ -24,7 +24,7 @@
 
     <section id="inbox-card" class="inbox-card">
       <div class="inbox-text">
-        <strong id="inbox-title">Rien à classer</strong>
+        <strong id="inbox-title-row"><span class="spinner small" id="inbox-spin" hidden aria-hidden="true"></span><span id="inbox-title">Rien à classer</span></strong>
         <span id="inbox-sub">Déposez des photos dans « À classer »</span>
       </div>
       <button id="btn-classify" class="btn btn-primary" hidden>Classer maintenant</button>
@@ -101,7 +101,9 @@
         <span id="sel-hint" class="muted"></span>
       </div>
       <div class="selbar-actions">
+      <button id="sel-date" class="btn btn-soft" disabled title="Donner la même date à toutes les photos choisies (et, si vous voulez, un nouveau nom)">📅 Donner une date…</button>
       <button id="sel-album" class="btn btn-primary" disabled>Ajouter à un album…</button>
+      <button id="sel-trash" class="btn btn-danger" disabled hidden>🗑 Mettre à la corbeille</button>
       <button id="sel-group" class="btn btn-soft" disabled title="Copier les photos dans un dossier, pour les exporter (imprimeur, clé USB…)">📤 Copier pour exporter…</button>
       <button id="sel-remove" class="btn btn-soft btn-soft-danger" hidden>Retirer de l’album</button>
       <button id="sel-clear" class="btn btn-soft" hidden>Tout désélectionner</button>
@@ -151,7 +153,10 @@
   <!-- Fenêtre de progression du classement -->
   <div id="modal" class="modal" hidden>
     <div class="modal-box">
-      <h2 id="m-title">Classement en cours…</h2>
+      <div class="m-head">
+        <span class="spinner" id="m-spin" aria-hidden="true"></span>
+        <h2 id="m-title">Classement en cours…</h2>
+      </div>
       <div class="progress"><div id="m-bar"></div></div>
       <p id="m-count" class="muted"></p>
       <p id="m-file" class="muted small"></p>
@@ -181,6 +186,31 @@
         <button class="btn btn-primary" type="submit" id="nb-ok"></button>
         <button class="btn btn-soft" type="button" id="nb-alt" hidden></button>
         <button class="btn btn-link" type="button" id="nb-cancel">Annuler</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Une date pour tout un lot de photos (et un nouveau nom, si on veut) -->
+  <div id="datebox" class="modal" hidden>
+    <form id="db-form" class="modal-box album-box">
+      <h2 id="db-title"></h2>
+      <p class="muted">Les photos seront rangées dans le dossier de ce mois-là.</p>
+      <div class="db-dates">
+        <span class="db-label">Date</span>
+        <div class="db-row">
+          <select id="db-day" aria-label="Jour"></select>
+          <select id="db-month" aria-label="Mois"></select>
+          <select id="db-year" aria-label="Année"></select>
+        </div>
+      </div>
+      <label class="album-name"><span>Nouveau nom <span class="muted db-opt">(facultatif)</span></span>
+        <input id="db-name" maxlength="60" autocomplete="off" placeholder="Par exemple : Noël chez mamie">
+      </label>
+      <p id="db-preview" class="muted small"></p>
+      <p id="db-error" class="welcome-error" hidden></p>
+      <div class="album-actions">
+        <button class="btn btn-primary" type="submit" id="db-ok" disabled>Ranger à cette date</button>
+        <button class="btn btn-link" type="button" id="db-cancel">Annuler</button>
       </div>
     </form>
   </div>

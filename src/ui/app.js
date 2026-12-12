@@ -25,7 +25,8 @@ const state = {
   list: [],         // éléments affichés, dans l'ordre
   viewerIndex: -1,
   dirty: false,
-  selecting: false,     // mode « choisir des photos » (pour un album)
+  selecting: false,     // mode « choisir des photos » (album, date, export) ou « effacer »
+  pickMode: 'choose',   // choose | delete
   selected: new Set(),  // empreintes choisies : gardées en changeant d'année ou de mois (un voyage peut chevaucher deux mois)
   lastPick: -1,         // dernière photo cliquée, pour Maj + clic
 };
@@ -292,7 +293,10 @@ function renderHeader() {
     actions.append(el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'));
   }
   if (pickableView() && state.list.length && !state.selecting) {
-    actions.append(el('button', { class: 'btn btn-soft', onclick: startPicking }, '☑ Choisir des photos'));
+    actions.append(el('button', { class: 'btn btn-soft', onclick: () => startPicking('choose') }, '☑ Choisir des photos'));
+  }
+  if (deletableView() && state.list.length && !state.selecting) {
+    actions.append(el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => startPicking('delete') }, '🗑 Effacer des photos'));
   }
   if (state.view === 'album' && !state.selecting) {
     if (state.list.length) {
@@ -311,13 +315,18 @@ function renderHeader() {
 
 // ---------- Choisir des photos ----------
 const pickableView = () => state.view === 'all' || state.view === 'review' || state.view === 'album';
-const canPick = () => state.selecting && pickableView();
+const deletableView = () => state.view === 'all' || state.view === 'review';
+const canPick = () => state.selecting && (state.pickMode === 'delete' ? deletableView() : pickableView());
 const pickedItems = () => state.items.filter((i) => state.selected.has(i.id) && !i.trashed);
 const groupPickLabel = (items) => (items.every((i) => state.selected.has(i.id)) ? 'Tout retirer' : 'Tout choisir');
 
-function startPicking() {
+function startPicking(mode = 'choose') {
   state.selecting = true;
+  state.pickMode = mode;
+  state.selected.clear();
+  state.lastPick = -1;
   document.body.classList.add('selecting');
+  document.body.classList.toggle('deleting', mode === 'delete');
   renderGrid({ keepScroll: true });
 }
 
@@ -325,7 +334,7 @@ function stopPicking() {
   state.selecting = false;
   state.selected.clear();
   state.lastPick = -1;
-  document.body.classList.remove('selecting');
+  document.body.classList.remove('selecting', 'deleting');
   renderGrid({ keepScroll: true });
 }
 
@@ -369,6 +378,23 @@ function renderSelbar() {
   if (!show) return;
   const picked = pickedItems();
   const n = picked.length;
+  const del = state.pickMode === 'delete';
+  for (const id of ['#sel-date', '#sel-album', '#sel-group']) $(id).hidden = del;
+  $('#sel-trash').hidden = !del;
+  $('#sel-trash').disabled = !n;
+  if (del) {
+    $('#sel-count').textContent = n ? `${countLabel(picked)} à effacer` : 'Effacer des photos';
+    $('#sel-hint').textContent = n
+      ? 'Cliquez sur « Mettre à la corbeille » : une confirmation vous sera demandée.'
+      : 'Cliquez sur les photos à effacer. Astuce : Maj + clic choisit toute une série.';
+    $('#sel-remove').hidden = true;
+    $('#sel-clear').hidden = !n;
+    return;
+  }
+  // Photos sans date : donner une date est l'action principale.
+  $('#sel-date').disabled = !n;
+  $('#sel-date').className = state.view === 'review' ? 'btn btn-primary' : 'btn btn-soft';
+  $('#sel-album').className = state.view === 'review' ? 'btn btn-soft' : 'btn btn-primary';
   $('#sel-count').textContent = n ? `${countLabel(picked)} ${n > 1 ? 'choisies' : 'choisie'}` : 'Aucune photo choisie';
   $('#sel-hint').textContent = n
     ? 'Vous pouvez changer d’année, de mois ou d’album : vos choix sont gardés.'
@@ -664,11 +690,14 @@ async function deleteGroupFlow(g) {
 }
 
 $('#sel-album').onclick = addToAlbumFlow;
+$('#sel-date').onclick = dateBatchFlow;
+$('#sel-trash').onclick = trashBatchFlow;
 $('#sel-group').onclick = () => copyToGroupFlow(pickedItems().map((i) => i.id), state.view === 'album' ? state.album : '');
 $('#sel-remove').onclick = removeFromAlbumFlow;
 $('#sel-clear').onclick = () => { state.selected.clear(); state.lastPick = -1; renderGrid({ keepScroll: true }); };
 $('#sel-done').onclick = async () => {
   const n = pickedItems().length;
+  if (state.pickMode === 'delete') { stopPicking(); return; } // rien n'est effacé sans confirmation
   if (n && !(await confirmDialog('Arrêter de choisir ?',
     `Vos ${plural(n, 'photo choisie', 'photos choisies')} ne seront plus cochées. Rien n’est copié ni supprimé.`, 'Arrêter'))) return;
   stopPicking();
@@ -754,6 +783,130 @@ function select(changes) {
   Object.assign(state, changes);
   renderSidebar();
   renderGrid();
+}
+
+// ---------- Lots : une date pour plusieurs photos, ou la corbeille ----------
+window.api.on('batch:progress', ({ done, total, file }) => {
+  if ($('#modal').hidden) return;
+  $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+  $('#m-file').textContent = file;
+});
+
+function errorsText(errors) {
+  const first = errors[0]?.message || '';
+  return `${plural(errors.length, 'photo n’a pas pu être traitée', 'photos n’ont pas pu être traitées')}${first ? ` (${first})` : ''}. Elles sont restées à leur place.`;
+}
+
+// Fenêtre « Donner une date » : renvoie { year, month, day, name } ou null si annulé.
+function askBatchDate(picked) {
+  return new Promise((resolve) => {
+    const n = picked.length;
+    $('#db-title').textContent = `Donner une date à ${countLabel(picked)}`;
+    fillSelect($('#db-year'), 'Année', Array.from({ length: THIS_YEAR - 1899 }, (_, i) => [THIS_YEAR - i, THIS_YEAR - i]), lastDate.year);
+    fillSelect($('#db-month'), 'Mois', MONTHS.map((m, i) => [i + 1, m]), lastDate.month);
+    $('#db-name').value = '';
+    $('#db-error').hidden = true;
+    const ext = (picked[0].name.match(/\.[^.]+$/) || ['.jpg'])[0].toLowerCase();
+    const update = () => {
+      const keep = $('#db-day').value;
+      const y = $('#db-year').value;
+      const m = $('#db-month').value;
+      fillSelect($('#db-day'), 'Jour (facultatif)', Array.from({ length: daysIn(+y, +m) }, (_, i) => [i + 1, i + 1]), keep);
+      const d = $('#db-day').value;
+      $('#db-ok').disabled = !(y && m);
+      const name = $('#db-name').value.replace(/[<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const date = y && m ? `${y}-${pad2(m)}${d ? `-${pad2(d)}` : ''}` : 'date';
+      if (name) {
+        const num = n > 1 ? ` ${'1'.padStart(Math.max(2, String(n).length), '0')}` : '';
+        $('#db-preview').textContent = `Nom des fichiers : ${date}_${name}${num}${ext}${n > 1 ? ', puis 02, 03…' : ''}`;
+      } else {
+        $('#db-preview').textContent = 'Sans nouveau nom, les fichiers gardent leur nom, avec la date devant.';
+      }
+    };
+    $('#db-day').replaceChildren();
+    update();
+    $('#db-year').onchange = update;
+    $('#db-month').onchange = update;
+    $('#db-day').onchange = update;
+    $('#db-name').oninput = update;
+    $('#datebox').hidden = false;
+    ($('#db-year').value ? $('#db-day') : $('#db-year')).focus();
+
+    function done(v) {
+      document.removeEventListener('keydown', onKey, true);
+      $('#datebox').hidden = true;
+      resolve(v);
+    }
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+    document.addEventListener('keydown', onKey, true);
+    $('#db-form').onsubmit = (e) => {
+      e.preventDefault();
+      const year = +$('#db-year').value;
+      const month = +$('#db-month').value;
+      if (!year || !month) {
+        $('#db-error').textContent = 'Choisissez au moins le mois et l’année.';
+        $('#db-error').hidden = false;
+        return;
+      }
+      done({ year, month, day: +$('#db-day').value || null, name: $('#db-name').value.trim() });
+    };
+    $('#db-cancel').onclick = () => done(null);
+  });
+}
+
+async function dateBatchFlow() {
+  // Dans l'ordre de l'écran : « Noël 01 » est la première photo affichée.
+  const order = new Map(state.list.map((it, i) => [it.id, i]));
+  const picked = pickedItems().sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
+  if (!picked.length) return;
+  const answer = await askBatchDate(picked);
+  if (!answer) return;
+  const { year, month, day, name } = answer;
+  Object.assign(lastDate, { year: String(year), month: String(month) });
+  showModal(`Rangement de ${countLabel(picked)}…`);
+  $('#m-count').textContent = `0 sur ${nf.format(picked.length)}`;
+  const res = await window.api.setDateMany(picked.map((i) => i.id), { year, month, day }, name);
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de ranger ces photos', res.error); return; }
+  const byId = new Map(res.items.map((i) => [i.id, i]));
+  for (const it of state.items) if (byId.has(it.id)) Object.assign(it, byId.get(it.id));
+  for (const id of res.done) state.selected.delete(id);
+  state.lastPick = -1;
+  const when = `${day ? `le ${day === 1 ? '1er' : day} ` : 'en '}${MONTHS[month - 1].toLowerCase()} ${year}`;
+  if (res.errors.length) {
+    showMessage('Rangement terminé, avec des erreurs', `${plural(res.done.length, 'photo rangée', 'photos rangées')} ${when}. ${errorsText(res.errors)}`);
+  } else {
+    closeModal();
+  }
+  renderSidebar();
+  renderGrid({ keepScroll: true });
+}
+
+async function trashBatchFlow() {
+  const picked = pickedItems();
+  if (!picked.length) return;
+  const ok = await confirmDialog(
+    `Mettre ${countLabel(picked)} à la corbeille ?`,
+    `${picked.length > 1 ? 'Elles seront mises' : 'Elle sera mise'} dans la corbeille de l’application. Vous pourrez ${picked.length > 1 ? 'les' : 'la'} remettre en place tant que la corbeille n’est pas vidée.`,
+    'Mettre à la corbeille', true,
+  );
+  if (!ok) return;
+  if (picked.length > 20) {
+    showModal(`Mise à la corbeille de ${countLabel(picked)}…`);
+    $('#m-count').textContent = `0 sur ${nf.format(picked.length)}`;
+  }
+  const res = await window.api.trashMany(picked.map((i) => i.id));
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de supprimer', res.error); return; }
+  const gone = new Set(res.ids);
+  for (const it of state.items) if (gone.has(it.id)) it.trashed = true;
+  for (const id of gone) state.selected.delete(id);
+  state.lastPick = -1;
+  if (res.errors.length) showMessage('Corbeille : terminé, avec des erreurs', errorsText(res.errors));
+  else closeModal();
+  renderSidebar();
+  renderGrid({ keepScroll: true });
 }
 
 // ---------- Choix de dates ----------
@@ -1203,11 +1356,19 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Classement ----------
 let inboxCount = 0;
+let refreshing = null;
 
-async function refreshInbox() {
+// Une seule vérification à la fois (le dossier « À classer » peut contenir des milliers de fichiers).
+function refreshInbox() {
+  if (!refreshing) refreshing = doRefreshInbox().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function doRefreshInbox() {
   const info = await window.api.info();
   if (!info || info.error) return;
   inboxCount = info.inbox;
+  maybeAutoClassify();
   if (info.duplicates && info.duplicates.count !== state.dups.count) {
     state.dups = info.duplicates;
     $('#count-dups').textContent = state.dups.count ? nf.format(state.dups.count) : '';
@@ -1222,12 +1383,60 @@ async function refreshInbox() {
     ? (inboxCount > 1 ? 'Elles seront rangées' : 'Elle sera rangée') + ' par année et par mois.'
     : 'Glissez des photos sur la fenêtre, ou déposez-les dans « À classer ».';
   $('#btn-classify').hidden = inboxCount === 0;
+  const waiting = inboxCount > 0 && inboxCount !== handledCount && !classifying;
+  $('#inbox-spin').hidden = !waiting;
+  if (waiting) $('#inbox-sub').textContent = 'Copie en cours… Le classement commencera tout seul.';
+}
+
+// ---------- Classement automatique ----------
+// Des photos arrivent dans « À classer » (copiées avec l'Explorateur) : dès que leur nombre ne bouge plus
+// (copie terminée), on les classe. Après un classement, on attend qu'il en arrive d'autres :
+// ce qui reste (arrêté, fichiers encore en copie, erreurs) ne relance pas le classement en boucle.
+let lastSeenCount = -1;
+let handledCount = 0;
+let classifying = false;
+
+function maybeAutoClassify() {
+  const stable = inboxCount > 0 && inboxCount === lastSeenCount;
+  lastSeenCount = inboxCount;
+  if (!stable || inboxCount === handledCount || classifying) return;
+  const busyScreen = ['#modal', '#namebox', '#welcome', '#viewer'].some((s) => !$(s).hidden);
+  if (busyScreen) return; // on attend qu'elle ait fini ce qu'elle fait
+  runClassifyUI();
+}
+
+async function runClassifyUI() {
+  if (classifying) return;
+  classifying = true;
+  let summary;
+  try {
+    summary = await window.api.classify();
+    await afterClassify(summary);
+  } finally {
+    classifying = false;
+    handledCount = inboxCount;
+    lastSeenCount = inboxCount;
+    // Fichiers encore en cours de copie : on réessaie dans une minute.
+    if (summary?.enAttente && !summary.arrete) setTimeout(() => { handledCount = -1; }, 60000);
+  }
+}
+
+// « environ 1 h 20 restantes »
+function remainingText(done, total, startedAt) {
+  const elapsed = (Date.now() - startedAt) / 1000;
+  if (done < 20 || elapsed < 10) return '';
+  const secs = ((total - done) * elapsed) / done;
+  if (secs < 60) return 'moins d’une minute';
+  const min = Math.round(secs / 60);
+  if (min < 60) return `environ ${min} min restantes`;
+  return `environ ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} restantes`;
 }
 
 const BUSY_TEXT = 'Une autre opération est en cours. Réessayez dans quelques secondes.';
 
 function showModal(title) {
   $('#modal').hidden = false;
+  $('#m-spin').hidden = false; // ça travaille (caché pour les messages et les résumés)
   $('#m-bar').parentElement.hidden = false;
   $('#m-count').hidden = false;
   $('#m-file').hidden = false;
@@ -1240,6 +1449,7 @@ function showModal(title) {
   $('#m-close').className = 'btn btn-primary';
   $('#m-close').onclick = closeModal;
   $('#m-cancel').hidden = true;
+  $('#m-cancel').disabled = false;
   $('#m-cancel').textContent = 'Annuler';
 }
 
@@ -1273,6 +1483,7 @@ function confirmDialog(title, text, okLabel, danger = false) {
 // Message simple dans la fenêtre centrale, avec un bouton pour la fermer.
 function showMessage(title, text) {
   showModal(title);
+  $('#m-spin').hidden = true;
   $('#m-bar').parentElement.hidden = true;
   $('#m-count').hidden = true;
   $('#m-file').hidden = true;
@@ -1290,8 +1501,10 @@ function showSummary(s) {
       `${s.error} — Vos photos ne sont pas perdues : celles qui n’ont pas été rangées sont toujours dans « À classer ».`);
     return;
   }
+  $('#m-cancel').hidden = true;
+  $('#m-spin').hidden = true;
   $('#m-close').textContent = 'Voir mes photos';
-  $('#m-title').textContent = 'Classement terminé ✓';
+  $('#m-title').textContent = s.arrete ? 'Classement arrêté' : 'Classement terminé ✓';
   $('#m-bar').style.width = '100%';
   $('#m-count').textContent = '';
   $('#m-file').textContent = '';
@@ -1303,6 +1516,8 @@ function showSummary(s) {
   if (s.doublons) line(`🔁 ${plural(s.doublons, 'doublon mis de côté', 'doublons mis de côté')} (dossier « Doublons »)`);
   if (s.aVerifier) line(`⚠️ ${plural(s.aVerifier, 'photo sans date', 'photos sans date')} : voir « À vérifier »`);
   if (s.ignores) line(`📄 ${plural(s.ignores, 'autre fichier', 'autres fichiers')} (pas des photos) mis dans « Autres fichiers »`);
+  if (s.arrete) line(`⏸ ${plural(s.restants, 'fichier attend', 'fichiers attendent')} dans « À classer ». Cliquez sur « Classer maintenant » pour continuer.`);
+  if (s.enAttente) line(`⏳ ${plural(s.enAttente, 'fichier était', 'fichiers étaient')} encore en cours de copie : ils seront classés tout seuls ensuite.`);
   if (s.erreurs.length) line(`❗ ${plural(s.erreurs.length, 'fichier n’a pas pu être traité', 'fichiers n’ont pas pu être traités')} :`);
   for (const e of s.erreurs.slice(0, 5)) ul.append(el('li', { class: 'err' }, `${e.file} : ${e.message}`));
   if (s.erreurs.length > 5) ul.append(el('li', { class: 'err' }, `… et ${s.erreurs.length - 5} autres`));
@@ -1325,10 +1540,10 @@ async function reloadItems({ keepScroll = false } = {}) {
 async function afterClassify(summary) {
   showSummary(summary);
   if (summary && !summary.busy) await reloadItems();
-  refreshInbox();
+  await refreshInbox(); // nombre à jour : ce qui reste ne relance pas le classement tout seul
 }
 
-$('#btn-classify').onclick = async () => afterClassify(await window.api.classify());
+$('#btn-classify').onclick = () => runClassifyUI();
 $('#btn-open-inbox').onclick = () => window.api.openFolder('inbox');
 window.api.on('duplicates:start', () => showModal('Vérification des doublons…'));
 window.api.on('duplicates:progress', ({ done, total }) => {
@@ -1355,10 +1570,26 @@ window.api.on('library:changed', () => {
   if ($('#viewer').hidden) reloadItems({ keepScroll: true });
   else state.dirty = true;
 });
-window.api.on('classify:start', () => showModal('Classement en cours…'));
+let classifyStartedAt = 0;
+window.api.on('classify:start', () => {
+  classifyStartedAt = Date.now();
+  showModal('Classement en cours…');
+  $('#m-count').textContent = 'Préparation…'; // liste des fichiers avant la première photo
+  // Long classement (toute une collection) : on peut l'arrêter, le reste attend dans « À classer ».
+  const stop = $('#m-cancel');
+  stop.textContent = 'Arrêter';
+  stop.disabled = false;
+  stop.hidden = false;
+  stop.onclick = () => {
+    stop.disabled = true;
+    $('#m-title').textContent = 'Arrêt après la photo en cours…';
+    window.api.stopClassify();
+  };
+});
 window.api.on('classify:progress', ({ done, total, file }) => {
   $('#m-bar').style.width = `${(done / Math.max(total, 1)) * 100}%`;
-  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}`;
+  const left = remainingText(done, total, classifyStartedAt);
+  $('#m-count').textContent = `${nf.format(done)} sur ${nf.format(total)}${left ? ` · ${left}` : ''}`;
   $('#m-file').textContent = file;
 });
 
@@ -1469,8 +1700,13 @@ function showWelcome(status) {
   $('#w-choose').onclick = async () => {
     $('#w-error').hidden = true;
     const res = await window.api.setupChoose(opts());
-    if (res?.error) fail(res.error);
-    else if (res?.relaunching) $('#w-path').textContent = `${res.root} — redémarrage…`;
+    if (res?.error) {
+      // On revient à l'écran de départ : boutons actifs, dossier proposé au départ.
+      update(status.root, status.warning);
+      $('#w-confirm').disabled = false;
+      $('#w-choose').disabled = false;
+      fail(res.error);
+    } else if (res?.relaunching) $('#w-path').textContent = `${res.root} — redémarrage…`;
     else if (res?.root) update(res.root, res.warning);
   };
 }
@@ -1490,10 +1726,17 @@ window.api.on('setup:copying', () => {
 
 async function start() {
   $('#title').textContent = 'Chargement…';
+  $('#grid').hidden = true;
+  $('#empty').hidden = false;
+  $('#empty').replaceChildren(el('div', { class: 'loading' },
+    el('span', { class: 'spinner big', 'aria-hidden': 'true' }),
+    el('p', {}, 'Chargement de vos photos…')));
   const res = await reloadItems();
   if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
   refreshGroups();
-  setInterval(() => { if (document.hasFocus() && $('#modal').hidden) refreshInbox(); }, 4000);
+  // Même quand la fenêtre n'est pas au premier plan (on copie des photos avec l'Explorateur) :
+  // le classement automatique doit voir arriver les fichiers.
+  setInterval(() => { if ($('#modal').hidden) refreshInbox(); }, 4000);
   window.addEventListener('focus', refreshInbox);
 }
