@@ -155,9 +155,13 @@ function registerIpc() {
     send('duplicates:start');
     return deleteDuplicates(lib, throttle((p) => send('duplicates:progress', p)));
   }));
+  // Les photos s'affichent tout de suite, d'après l'index ; la vérification du disque se fait
+  // ensuite, en arrière-plan (« library:synced » quand elle est finie).
   safeHandle('library:list', async () => {
-    const notice = await ready;
-    return { items: lib.list(), albums: lib.albumList(), notice };
+    await opened;
+    const notice = syncNotice;
+    syncNotice = null; // montré une seule fois
+    return { items: lib.list(), albums: lib.albumList(), notice, syncing: !firstSyncDone };
   });
   safeHandle('classify:run', () => exclusive(() => runClassify()));
   safeHandle('classify:stop', () => { stopClassify = true; });
@@ -270,6 +274,7 @@ async function createWindow() {
 // Renvoie un message à montrer, ou null.
 async function firstSync() {
   const report = await exclusive(() => runSync({ quiet: false }));
+  firstSyncChanged = !!(report && (report.ajoutees || report.retirees || report.deplacees || report.doublons));
   if (lib.recovered === 'backup') {
     return 'Le fichier de suivi de la bibliothèque était abîmé. Il a été réparé à partir de sa copie de secours. Vos photos n’ont pas été touchées.';
   }
@@ -281,13 +286,25 @@ async function firstSync() {
 
 // ---------- Premier lancement ----------
 let releaseReady;
+let opened = null;          // promesse : index ouvert (les photos peuvent s'afficher)
+let firstSyncDone = false;  // vérification du disque au démarrage terminée
+let firstSyncChanged = false;
+let syncNotice = null;      // message à montrer une fois (index réparé…)
 let pendingRoot = null; // dossier proposé, pas encore confirmé
 
 // Ouvre la bibliothèque (crée ses dossiers si besoin) puis lance la première synchronisation.
 async function startLibrary(root) {
   lib = await new Library(root).open();
   pendingRoot = null;
-  firstSync().then(releaseReady, (e) => releaseReady(`La vérification de la bibliothèque a échoué : ${e.message}`));
+  firstSyncDone = false;
+  firstSync()
+    .catch((e) => `La vérification de la bibliothèque a échoué : ${e.message}`)
+    .then((notice) => {
+      firstSyncDone = true;
+      syncNotice = notice || null;
+      releaseReady(notice);
+      send('library:synced', { changed: firstSyncChanged || !!notice });
+    });
 }
 
 // Le dossier choisi est-il un endroit risqué pour garder ses photos ?
@@ -328,12 +345,15 @@ async function ensureLibraryShortcut() {
 }
 
 function registerSetupIpc() {
-  safeHandle('setup:status', () => ({
+  safeHandle('setup:status', async () => {
+    await opened?.catch(() => {});
+    return {
     isNew: !lib,
     root: lib ? lib.root : pendingRoot,
     warning: lib ? null : locationWarning(pendingRoot),
     canShortcut: !!installedExe(),
-  }));
+    };
+  });
 
   safeHandle('setup:confirm', async (_e, { shortcut } = {}) => {
     try {
@@ -416,17 +436,14 @@ app.whenReady().then(async () => {
   if (app.isPackaged && flag > 0 && process.argv[flag + 1]) removeOldCopy(process.argv[flag + 1]).catch(() => {});
 
   if (await Library.exists(root)) {
-    // Bibliothèque déjà là : on l'ouvre directement.
-    try {
-      await startLibrary(root);
-      ensureLibraryShortcut().catch(() => {});
-    } catch (e) {
+    // Bibliothèque déjà là : on l'ouvre pendant que la fenêtre s'affiche (panneau d'attente).
+    opened = startLibrary(root).then(() => { ensureLibraryShortcut().catch(() => {}); });
+    opened.catch((e) => {
       dialog.showErrorBox('Photos de famille',
         `Impossible d'ouvrir la bibliothèque dans :\n${root}\n\n${e.message}\n\n` +
         'Placez l’application dans un dossier où vous pouvez écrire (par ex. sur le disque des photos).');
       app.quit();
-      return;
-    }
+    });
   } else {
     // Premier lancement ici : rien n'est créé avant que la personne ait confirmé l'emplacement.
     pendingRoot = root;
