@@ -9,7 +9,7 @@ const dayFmt = new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric
 
 const state = {
   items: [],
-  view: 'all',      // all | review | trash | duplicates | album | groups
+  view: 'all',      // all | review | trash | duplicates | album | groups | guide
   album: null,      // nom de l'album affiché
   albums: [],       // [{ name, ids: Set }] : regroupements sans copie
   groups: [],       // regroupements temporaires (copies pour exporter)
@@ -107,7 +107,7 @@ function datedFiltered() {
 
 function computeList() {
   let list;
-  if (state.view === 'duplicates' || state.view === 'groups') list = [];
+  if (state.view === 'duplicates' || state.view === 'groups' || state.view === 'guide') list = [];
   else if (state.view === 'album') {
     const album = albumByName(state.album);
     list = album ? baseFiltered().filter((i) => !i.trashed && album.ids.has(i.id) && (!state.favOnly || i.fav)) : [];
@@ -215,6 +215,14 @@ function renderGrid({ keepScroll = false } = {}) {
     empty.replaceChildren(groupsPanel());
     return;
   }
+  if (state.view === 'guide') {
+    grid.hidden = true;
+    empty.hidden = false;
+    empty.classList.add('guide-mode');
+    empty.replaceChildren(guidePanel());
+    empty.scrollTop = 0;
+    return;
+  }
   if (!state.list.length) {
     grid.hidden = true;
     empty.hidden = false;
@@ -284,6 +292,9 @@ function renderHeader() {
     subtitle = state.list.length ? `${countLabel(state.list)} · album : les photos restent à leur place` : 'Album vide';
   }
   if (state.view === 'groups') { title = 'Regroupements temporaires'; subtitle = ''; }
+  if (state.view === 'guide') { title = 'Guide d’utilisation'; subtitle = 'Comment fonctionne l’application, simplement.'; }
+  document.body.classList.toggle('guide-open', state.view === 'guide');
+  $('#empty').classList.toggle('guide-mode', state.view === 'guide');
   $('#title').textContent = title;
   $('#subtitle').textContent = subtitle;
 
@@ -761,7 +772,9 @@ function emptyMessage() {
     return el('div', {},
       el('h3', {}, 'Bienvenue !'),
       el('p', {}, 'Pour commencer, glissez vos photos et vidéos sur cette fenêtre, ou copiez-les dans le dossier « À classer ». L’application les range automatiquement par année et par mois.'),
-      el('button', { class: 'btn btn-primary', onclick: () => window.api.openFolder('inbox') }, 'Ouvrir le dossier « À classer »'));
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn btn-primary', onclick: () => window.api.openFolder('inbox') }, 'Ouvrir le dossier « À classer »'),
+        el('button', { class: 'btn btn-soft', onclick: () => select({ view: 'guide', year: null, month: null }) }, '📖 Lire le guide')));
   }
   if (activeFilterCount() || state.device || state.type !== 'all') {
     return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'),
@@ -1399,7 +1412,7 @@ let classifying = false;
 function maybeAutoClassify() {
   const stable = inboxCount > 0 && inboxCount === lastSeenCount;
   lastSeenCount = inboxCount;
-  if (!stable || inboxCount === handledCount || classifying) return;
+  if (!stable || inboxCount === handledCount || classifying || state.syncing) return;
   const busyScreen = ['#modal', '#namebox', '#welcome', '#viewer'].some((s) => !$(s).hidden);
   if (busyScreen) return; // on attend qu'elle ait fini ce qu'elle fait
   runClassifyUI();
@@ -1631,7 +1644,7 @@ $('#f-search').oninput = (e) => {
 };
 const fromPicker = new DatePicker($('#f-from'), (v) => select({ from: v }));
 const toPicker = new DatePicker($('#f-to'), (v) => select({ to: v }), () => state.from);
-$('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: ['duplicates', 'groups'].includes(state.view) ? 'all' : state.view });
+$('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: ['duplicates', 'groups', 'guide'].includes(state.view) ? 'all' : state.view });
 function clearFilters() {
   $('#f-search').value = '';
   fromPicker.set('');
@@ -1718,11 +1731,42 @@ window.api.on('setup:copying', () => {
 });
 
 // ---------- Démarrage ----------
+// Disque externe qui se réveille : on rassure après quelques secondes.
+const splashTimer = setTimeout(() => {
+  $('#splash-hint').textContent = 'Un petit instant… Si vos photos sont sur un disque externe, il est peut-être en train de se réveiller.';
+}, 4000);
+function hideSplash() {
+  clearTimeout(splashTimer);
+  const s = $('#splash');
+  if (!s || s.classList.contains('done')) return;
+  s.classList.add('done');
+  setTimeout(() => s.remove(), 400);
+}
+
 (async () => {
   const status = await window.api.setupStatus();
-  if (status?.isNew) showWelcome(status);
+  if (status?.isNew) { hideSplash(); showWelcome(status); }
   else start();
 })();
+
+// Vérification du disque au démarrage, en arrière-plan.
+let syncPill = null;
+function showSyncPill(on) {
+  state.syncing = on;
+  if (on && !syncPill) {
+    syncPill = el('div', { class: 'sync-pill', role: 'status' },
+      el('span', { class: 'spinner small', 'aria-hidden': 'true' }), 'Vérification de vos dossiers…');
+    document.body.append(syncPill);
+  } else if (!on && syncPill) { syncPill.remove(); syncPill = null; }
+}
+window.api.on('library:synced', async ({ changed } = {}) => {
+  showSyncPill(false);
+  if (!changed) { refreshInbox(); return; }
+  if (!$('#viewer').hidden) { state.dirty = true; return; }
+  const res = await reloadItems({ keepScroll: true });
+  if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
+  refreshInbox();
+});
 
 async function start() {
   $('#title').textContent = 'Chargement…';
@@ -1732,6 +1776,8 @@ async function start() {
     el('span', { class: 'spinner big', 'aria-hidden': 'true' }),
     el('p', {}, 'Chargement de vos photos…')));
   const res = await reloadItems();
+  hideSplash();
+  showSyncPill(!!res?.syncing);
   if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
   refreshGroups();

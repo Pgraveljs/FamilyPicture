@@ -5,6 +5,8 @@ On dépose les photos dans un dossier « À classer » et l'application les rang
 Elle met aussi les doublons de côté et regroupe les photos sans date pour qu'on les vérifie.
 Les photos restent des fichiers normaux, visibles dans l'Explorateur Windows.
 
+Un **📖 Guide d'utilisation**, simple et illustré, est intégré à l'application (menu de gauche, rubrique « Aide »).
+
 ---
 
 ## Installation

@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('api', {
     const allowed = [
       'classify:start', 'classify:progress', 'import:copying', 'import:progress',
       'sync:start', 'sync:progress', 'sync:end', 'library:changed', 'setup:copying',
-      'duplicates:start', 'duplicates:progress', 'groups:start', 'groups:progress', 'groups:deleting', 'batch:progress',
+      'duplicates:start', 'duplicates:progress', 'groups:start', 'groups:progress', 'groups:deleting', 'batch:progress', 'library:synced',
     ];
     if (allowed.includes(channel)) ipcRenderer.on(channel, (_e, data) => fn(data));
   },

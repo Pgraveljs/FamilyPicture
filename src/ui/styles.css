@@ -646,3 +646,43 @@ body.deleting .tile.picked .pick::before { content: "✕"; }
 body.deleting .tile.picked img { opacity: .55; }
 body.deleting .selbar { background: #fbefed; }
 [data-theme="tricot"] body.deleting .selbar { border-color: #e9a29a; }
+
+/* ---------- Guide d'utilisation ---------- */
+body.guide-open .filters, body.guide-open #filter-row { display: none; }
+.empty.guide-mode { display: block; overflow-y: auto; text-align: left; color: var(--text); padding: 8px 36px 48px; }
+.guide { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.guide-hello { display: flex; gap: 18px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 24px 28px; box-shadow: var(--shadow-sm); }
+.guide-hello-icon { font-size: 40px; line-height: 1; }
+.guide .guide-hello h3 { text-align: left; margin: 0 0 6px; font-size: 28px; }
+.guide .guide-hello p { margin: 0; max-width: none; font-size: 17px; line-height: 1.6; color: var(--muted); }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 8px; }
+.guide-card { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 28px; box-shadow: var(--shadow-sm); scroll-margin-top: 12px; }
+.guide-card h4 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-family: var(--serif); font-weight: 500; font-size: 23px; }
+.guide-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--bg); font-size: 22px; flex: none; }
+.guide-card p { margin: 0 0 10px; max-width: none; line-height: 1.6; font-size: 16px; }
+.guide-steps { margin: 6px 0 12px; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.6; }
+.guide-steps li::marker { color: var(--sage-deep); font-weight: 700; }
+.guide-tip { background: var(--bg); border-radius: 14px; padding: 12px 16px; color: var(--muted); }
+.guide-tip strong { color: var(--text); }
+.guide-safe ul { list-style: none; padding: 0; margin: 4px 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.guide-safe li { display: flex; gap: 12px; line-height: 1.6; font-size: 16px; }
+.guide-where { font-size: 14px; word-break: break-all; }
+.guide-keys { border-collapse: collapse; font-size: 15px; }
+.guide-keys td { padding: 6px 14px 6px 0; }
+.guide-keys kbd { display: inline-block; min-width: 28px; text-align: center; padding: 3px 9px; border-radius: 8px; border: 1px solid var(--line); border-bottom-width: 3px; background: #fff; font: inherit; font-size: 14px; }
+.guide-end { text-align: center; color: var(--muted); font-size: 16px; margin: 6px 0 0; }
+[data-theme="tricot"] .guide-card, [data-theme="tricot"] .guide-hello { border: 2px dashed #f2b8c6; border-radius: 26px; }
+[data-theme="tricot"] .guide-icon { background: #fff0f5; }
+
+/* ---------- Panneau d'attente à l'ouverture ---------- */
+.splash { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: var(--bg); transition: opacity .35s; }
+.splash.done { opacity: 0; pointer-events: none; }
+.splash-box { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 40px 48px; border-radius: 28px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); min-width: 340px; }
+.splash-mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--sage-deep); color: #fff; }
+.splash-box h1 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 30px; }
+.splash-box p { margin: 0; font-size: 17px; }
+.splash-hint { color: var(--muted); font-size: 15px !important; max-width: 320px; line-height: 1.5; min-height: 1.5em; }
+[data-theme="tricot"] .splash-box { border: 2px dashed #f2b8c6; }
+
+/* Petite pastille « Vérification de vos dossiers… » pendant la vérification en arrière-plan */
+.sync-pill { position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); font-size: 14px; color: var(--muted); }

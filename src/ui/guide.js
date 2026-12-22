@@ -1,0 +1,134 @@
+// Guide d'utilisation, affiché dans l'application (menu de gauche : « Guide d'utilisation »).
+// Écrit pour quelqu'un qui n'est pas à l'aise avec l'informatique : phrases courtes, pas de jargon.
+// Utilise el() et $() définis dans app.js (appelés seulement à l'affichage).
+
+const GUIDE = [
+  {
+    id: 'ajouter', icon: '📥', title: 'Ajouter des photos',
+    intro: 'Vous n’avez rien à ranger vous-même : l’application s’en occupe.',
+    steps: [
+      'Glissez vos photos ou un dossier entier sur la fenêtre de l’application. Ou copiez-les dans le dossier « À classer » (bouton « Ouvrir le dossier « À classer » » en haut à gauche).',
+      'Le classement commence tout seul. Chaque photo est rangée dans un dossier par année, puis par mois, grâce à la date où elle a été prise.',
+      'Une fenêtre montre l’avancement. Vous pouvez cliquer sur « Arrêter » à tout moment : rien n’est perdu, le reste sera classé plus tard.',
+    ],
+    tip: 'Une photo déjà présente n’est jamais rangée deux fois : la copie en trop est mise de côté dans « Doublons ».',
+  },
+  {
+    id: 'regarder', icon: '🖼️', title: 'Regarder vos photos',
+    steps: [
+      'À gauche, cliquez sur une année, puis sur un mois. « Toutes les photos » montre tout, des plus récentes aux plus anciennes.',
+      'Cliquez sur une photo pour l’ouvrir en grand. Les flèches ← et → du clavier passent à la suivante. La touche Échap referme.',
+      'Cliquez sur « ♡ Favori » pour retrouver une photo plus tard dans « ♥ Favoris ».',
+      'Le petit curseur en haut à droite change la taille des vignettes.',
+    ],
+    tip: 'Le bouton « Filtres » permet de chercher un mot, une période (du… au…) ou un appareil photo. « Effacer les filtres » remet tout comme avant.',
+  },
+  {
+    id: 'dates', icon: '📅', title: 'Photos sans date',
+    intro: 'Certaines photos (scans, vieilles photos, images reçues) n’ont pas de date. Elles attendent dans « ⚠ À vérifier ».',
+    steps: [
+      'Pour une seule photo : ouvrez-la, choisissez le mois et l’année (le jour est facultatif), puis « Ranger à cette date ».',
+      'Pour plusieurs photos du même moment : cliquez sur « ☑ Choisir des photos », cochez-les, puis « 📅 Donner une date… ».',
+      'Si vous voulez, donnez-leur un nouveau nom, par exemple « Noël chez mamie ». Elles s’appelleront « Noël chez mamie 01 », « 02 »…',
+    ],
+    tip: 'Vous ne connaissez pas le jour exact ? Ce n’est pas grave : le mois et l’année suffisent.',
+  },
+  {
+    id: 'albums', icon: '📚', title: 'Les albums',
+    intro: 'Un album regroupe des photos sur un thème (un voyage, un anniversaire…). Les photos ne sont ni copiées ni déplacées : elles restent à leur place.',
+    steps: [
+      'Cliquez sur « ☑ Choisir des photos », puis cochez les photos voulues. Maj + clic coche toute une série d’un coup.',
+      'Cliquez sur « Ajouter à un album », puis écrivez un nom ou choisissez un album existant.',
+      'L’album apparaît à gauche, sous « Albums ». Une photo peut être dans plusieurs albums.',
+    ],
+    tip: 'Supprimer un album n’efface aucune photo.',
+  },
+  {
+    id: 'exporter', icon: '📤', title: 'Copier pour exporter',
+    intro: 'Pour envoyer des photos à l’imprimeur, les mettre sur une clé USB ou les donner à quelqu’un.',
+    steps: [
+      'Choisissez les photos (ou ouvrez un album), puis cliquez sur « 📤 Copier pour exporter… ».',
+      'Donnez un nom au regroupement, ou choisissez directement une clé USB ou un autre disque.',
+      'Les copies se retrouvent dans « Regroupements temporaires ». Quand vous n’en avez plus besoin, vous pouvez les effacer.',
+    ],
+    tip: 'Effacer un regroupement temporaire efface seulement les copies. Vos photos d’origine ne sont jamais touchées.',
+  },
+  {
+    id: 'effacer', icon: '🗑️', title: 'Effacer des photos',
+    steps: [
+      'Une seule photo : ouvrez-la et cliquez sur « 🗑 Supprimer ».',
+      'Plusieurs photos : cliquez sur « 🗑 Effacer des photos », cochez celles à effacer (une croix rouge apparaît), puis « Mettre à la corbeille ».',
+      'Les photos vont dans la « Corbeille » de l’application. Tant qu’elle n’est pas vidée, vous pouvez les remettre en place.',
+    ],
+    tip: 'Seul « Vider la corbeille » efface pour de bon. Une confirmation est toujours demandée avant.',
+  },
+  {
+    id: 'menage', icon: '🔁', title: 'Les doublons',
+    intro: 'Quand la même photo est importée deux fois, la deuxième copie est mise de côté dans « Doublons ».',
+    steps: [
+      'Ouvrez « Doublons » pour voir combien de place ils prennent.',
+      'Cliquez sur « Supprimer les doublons » : l’application vérifie à nouveau que chaque copie est bien identique à une photo toujours présente avant de l’effacer.',
+    ],
+  },
+];
+
+const GUIDE_SAFE = [
+  ['💻', 'Tout reste sur votre ordinateur. Rien n’est envoyé sur Internet.'],
+  ['📁', 'Vos photos sont des fichiers normaux, rangés par année et par mois. Vous pouvez aussi les voir dans l’Explorateur de Windows.'],
+  ['💾', 'Pensez à faire de temps en temps une copie de tout le dossier sur un autre disque. C’est la meilleure protection contre une panne.'],
+  ['⚠️', 'Ne supprimez pas le dossier « Application » : c’est lui qui fait marcher l’application.'],
+];
+
+const GUIDE_KEYS = [
+  ['← →', 'photo précédente / suivante'],
+  ['Échap', 'fermer la photo'],
+  ['F', 'ajouter aux favoris'],
+  ['+ − 0', 'zoomer, dézoomer, taille normale'],
+  ['Suppr', 'mettre à la corbeille'],
+  ['Maj + clic', 'choisir toute une série'],
+];
+
+function guidePanel() {
+  const box = el('div', { class: 'guide' });
+  const sections = new Map();
+
+  box.append(
+    el('div', { class: 'guide-hello' },
+      el('span', { class: 'guide-hello-icon', 'aria-hidden': 'true' }, '👋'),
+      el('div', {},
+        el('h3', {}, 'Bienvenue !'),
+        el('p', {}, 'Cette application range vos photos et vidéos de famille par année et par mois, toute seule. Vous n’avez qu’à les ajouter, puis à les regarder. Voici l’essentiel, en quelques minutes.'))),
+  );
+
+  const toc = el('nav', { class: 'guide-toc', 'aria-label': 'Sommaire' });
+  for (const s of GUIDE) {
+    toc.append(el('button', { class: 'chip', onclick: () => sections.get(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+      `${s.icon} ${s.title}`));
+  }
+  box.append(toc);
+
+  for (const s of GUIDE) {
+    const card = el('section', { class: 'guide-card' },
+      el('h4', {}, el('span', { class: 'guide-icon', 'aria-hidden': 'true' }, s.icon), s.title));
+    if (s.intro) card.append(el('p', {}, s.intro));
+    card.append(el('ol', { class: 'guide-steps' }, ...s.steps.map((t) => el('li', {}, t))));
+    if (s.tip) card.append(el('p', { class: 'guide-tip' }, el('strong', {}, 'Bon à savoir : '), s.tip));
+    sections.set(s.id, card);
+    box.append(card);
+  }
+
+  const where = el('p', { class: 'guide-where muted' });
+  box.append(el('section', { class: 'guide-card guide-safe' },
+    el('h4', {}, el('span', { class: 'guide-icon', 'aria-hidden': 'true' }, '💛'), 'En toute tranquillité'),
+    el('ul', {}, ...GUIDE_SAFE.map(([i, t]) => el('li', {}, el('span', { 'aria-hidden': 'true' }, i), el('span', {}, t)))),
+    where,
+    el('button', { class: 'btn btn-soft', onclick: () => window.api.openFolder('root') }, 'Ouvrir le dossier de mes photos')));
+  window.api.info().then((info) => { if (info?.root) where.textContent = `Vos photos sont dans : ${info.root}`; }).catch(() => {});
+
+  box.append(el('section', { class: 'guide-card' },
+    el('h4', {}, el('span', { class: 'guide-icon', 'aria-hidden': 'true' }, '⌨️'), 'Raccourcis clavier (facultatif)'),
+    el('table', { class: 'guide-keys' }, ...GUIDE_KEYS.map(([k, t]) => el('tr', {}, el('td', {}, el('kbd', {}, k)), el('td', {}, t))))));
+
+  box.append(el('p', { class: 'guide-end' }, 'Bonne visite dans vos souvenirs ! 🌿'));
+  return box;
+}
