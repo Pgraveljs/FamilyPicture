@@ -51,9 +51,12 @@
     </nav>
 
     <h2 class="sidebar-title">Albums</h2>
+    <p class="sidebar-sub">Regrouper par thème, sans copier vos photos.</p>
     <nav id="albums" class="views albums"></nav>
-    <nav class="views">
-      <button class="nav-item" data-view="groups"><span>Regroupements temporaires</span><em id="count-groups"></em></button>
+
+    <h2 class="sidebar-title">Copies pour exporter</h2>
+    <nav class="views groups-nav">
+      <button class="nav-item" data-view="groups"><span>📤 Regroupements temporaires</span><em id="count-groups"></em><small>Clé USB, imprimeur…</small></button>
     </nav>
 
     <h2 class="sidebar-title">Ménage</h2>
@@ -145,7 +148,7 @@
       <div class="viewer-actions">
         <div class="zoom-ctl" id="v-zoom" role="group" aria-label="Zoom">
           <button id="vz-out" title="Dézoomer (−)" aria-label="Dézoomer">−</button>
-          <button id="vz-fit" title="Taille normale (0)">100 %</button>
+          <button id="vz-fit" title="Ajuster à l’écran (0)">100 %</button>
           <button id="vz-in" title="Zoomer (+)" aria-label="Zoomer">+</button>
         </div>
         <form id="v-setdate" class="setdate" hidden>

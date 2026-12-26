@@ -565,7 +565,7 @@ function renderAlbumsNav() {
   const nav = $('#albums');
   nav.replaceChildren();
   if (!state.albums.length) {
-    nav.append(el('p', { class: 'side-hint' }, 'Pour créer un album : « ☑ Choisir des photos », puis « Ajouter à un album ».'));
+    nav.append(el('p', { class: 'side-hint' }, 'Pour en créer un : « ☑ Choisir des photos », puis « Ajouter à un album ».'));
     return;
   }
   const live = new Set(state.items.filter((i) => !i.trashed).map((i) => i.id));
@@ -1080,8 +1080,9 @@ function showCurrent() {
     stage.replaceChildren(video);
     vzAttach(null);
   } else {
-    const img = el('img', { src: `fp://view/${it.id}`, alt: it.name, class: 'zoomable', draggable: 'false' });
+    const img = el('img', { src: `fp://view/${it.id}`, alt: it.name, class: 'zoomable fitting', draggable: 'false' });
     img.onerror = () => { img.onerror = null; img.src = `fp://thumb/${it.id}`; };
+    img.onload = () => { vzFit(); img.classList.remove('fitting'); };
     stage.replaceChildren(img);
     vzAttach(img);
   }
@@ -1111,7 +1112,8 @@ function showCurrent() {
 }
 
 // ---------- Zoom dans la visionneuse ----------
-// vz.s = agrandissement (1 = photo entière à l'écran), vz.x / vz.y = déplacement en pixels.
+// vz.s = agrandissement (1 = photo entière à l'écran, 0.5 = moitié), vz.x / vz.y = déplacement en pixels.
+const VZ_MIN = 0.25;
 const vz = { img: null, s: 1, x: 0, y: 0, drag: null };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -1120,6 +1122,23 @@ function vzAttach(img) {
   $('#v-zoom').hidden = !img;
   vzRender();
 }
+
+// Taille « ajustée à l'écran » : la photo entière, la plus grande possible.
+// Une petite photo est agrandie au plus 2× (au-delà, elle deviendrait floue).
+function vzFit() {
+  const { img } = vz;
+  if (!img || !img.naturalWidth) return;
+  const stage = $('#v-stage');
+  const cs = getComputedStyle(stage);
+  const w = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const h = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const k = Math.min(w / img.naturalWidth, h / img.naturalHeight, 2);
+  img.style.width = `${Math.max(1, Math.round(img.naturalWidth * k))}px`;
+  img.style.height = `${Math.max(1, Math.round(img.naturalHeight * k))}px`;
+  vzBound();
+  vzRender(true);
+}
+window.addEventListener('resize', () => { if (!$('#viewer').hidden) vzFit(); });
 
 // Jusqu'à 3× la résolution réelle de la photo (au moins 4×).
 function vzMax() {
@@ -1151,7 +1170,7 @@ function vzRender(instant = false) {
   if (!img) return;
   img.classList.toggle('instant', instant);
   img.classList.toggle('zoomed', vz.s > 1.001);
-  img.style.transform = vz.s > 1.001 ? `translate(${vz.x}px, ${vz.y}px) scale(${vz.s})` : '';
+  img.style.transform = Math.abs(vz.s - 1) > 0.001 ? `translate(${vz.x}px, ${vz.y}px) scale(${vz.s})` : '';
   $('#vz-fit').textContent = `${Math.round(vz.s * 100)} %`;
 }
 
@@ -1160,13 +1179,14 @@ function vzZoomTo(scale, px, py, instant = false) {
   if (!vz.img) return;
   const c = vzCenter();
   if (px == null) { px = c.x; py = c.y; }
-  const next = clamp(scale, 1, vzMax());
+  const next = clamp(scale, VZ_MIN, vzMax());
   const qx = (px - c.x - vz.x) / vz.s;
   const qy = (py - c.y - vz.y) / vz.s;
   vz.x = px - c.x - next * qx;
   vz.y = py - c.y - next * qy;
   vz.s = next;
-  if (next <= 1.001) { vz.s = 1; vz.x = 0; vz.y = 0; }
+  if (Math.abs(next - 1) <= 0.02) vz.s = 1; // on « accroche » la taille ajustée à l'écran
+  if (vz.s <= 1) { vz.x = 0; vz.y = 0; } // plus petite que l'écran : toujours centrée
   vzBound();
   vzRender(instant);
 }

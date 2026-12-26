@@ -686,3 +686,16 @@ body.guide-open .filters, body.guide-open #filter-row { display: none; }
 
 /* Petite pastille « Vérification de vos dossiers… » pendant la vérification en arrière-plan */
 .sync-pill { position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); font-size: 14px; color: var(--muted); }
+
+/* Visionneuse : la zone de la photo a une taille fixe (sinon une photo haute dépasse de l'écran) */
+.viewer-stage { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+.viewer-stage img.zoomable { max-width: none; max-height: none; }
+.viewer-stage img.zoomable.fitting { visibility: hidden; }
+
+/* Barre de gauche : Albums et Regroupements temporaires bien distincts */
+.sidebar-sub { margin: 8px 14px -2px; font-size: 12.5px; line-height: 1.4; color: var(--side-muted); }
+.nav-item.album-item span::before { content: "📚"; margin-right: 8px; font-size: 14px; }
+.views.groups-nav .nav-item { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; row-gap: 2px; }
+.views.groups-nav .nav-item small { grid-column: 1 / -1; font-size: 12px; color: var(--side-muted); text-align: left; }
+.views.groups-nav .nav-item.active small { color: rgba(255, 255, 255, .8); }
+[data-theme="tricot"] .views.groups-nav .nav-item.active small { color: inherit; opacity: .75; }
