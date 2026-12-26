@@ -82,7 +82,7 @@ function searchText(it) {
 }
 
 function activeFilterCount() {
-  return [state.search.trim(), state.from, state.to, state.favOnly].filter(Boolean).length;
+  return [state.search.trim(), state.from, state.to, state.favOnly, state.device].filter(Boolean).length;
 }
 
 // Filtres valables partout : type, appareil, recherche, période.
@@ -131,6 +131,7 @@ function renderSidebar() {
   const review = live.filter((i) => !i.date).length;
   $('#count-review').textContent = review ? nf.format(review) : '';
   $('#nav-review').classList.toggle('attention', review > 0);
+  updateTabDot();
   const trashed = state.items.length - live.length;
   $('#count-trash').textContent = trashed ? nf.format(trashed) : '';
   $('#count-dups').textContent = state.dups.count ? nf.format(state.dups.count) : '';
@@ -278,7 +279,7 @@ function renderHeader() {
   if (state.favOnly && state.view === 'all') title = period ? `Favoris · ${period}` : 'Favoris';
   if (state.view === 'review') {
     title = 'À vérifier';
-    subtitle = 'Ces photos n’ont pas de date. Ouvrez-en une pour choisir sa date.';
+    subtitle = 'Ces photos n’ont pas de date. Ouvrez-en une pour lui donner sa date, ou « Choisir des photos » pour en dater plusieurs d’un coup.';
   }
   if (state.view === 'trash') {
     title = 'Corbeille';
@@ -304,17 +305,17 @@ function renderHeader() {
     actions.append(el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'));
   }
   if (pickableView() && state.list.length && !state.selecting) {
-    actions.append(el('button', { class: 'btn btn-soft', onclick: () => startPicking('choose') }, '☑ Choisir des photos'));
+    actions.append(el('button', { class: 'btn btn-soft', onclick: () => startPicking('choose') }, icon('square-check'), 'Choisir des photos'));
   }
   if (deletableView() && state.list.length && !state.selecting) {
-    actions.append(el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => startPicking('delete') }, '🗑 Effacer des photos'));
+    actions.append(el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => startPicking('delete') }, icon('trash-2'), 'Effacer des photos'));
   }
   if (state.view === 'album' && !state.selecting) {
     if (state.list.length) {
       actions.append(el('button', {
         class: 'btn btn-soft',
         onclick: () => copyToGroupFlow(state.list.map((i) => i.id), state.album),
-      }, '📤 Copier pour exporter…'));
+      }, icon('folder-up'), 'Copier pour exporter…'));
     }
     actions.append(
       el('button', { class: 'btn btn-soft', onclick: renameAlbumFlow }, 'Renommer'),
@@ -576,7 +577,7 @@ function renderAlbumsNav() {
       class: `nav-item album-item${state.view === 'album' && state.album === a.name ? ' active' : ''}`,
       title: a.name,
       onclick: () => openAlbum(a.name),
-    }, el('span', {}, a.name), el('em', {}, nf.format(n))));
+    }, el('span', {}, icon('album'), a.name), el('em', {}, nf.format(n))));
   }
 }
 
@@ -756,7 +757,7 @@ function fillSection(section) {
       class: 'peek',
       title: 'Voir en grand',
       onclick: (e) => { e.stopPropagation(); openViewer(start + i); },
-    }, '🔍'));
+    }, icon('zoom-in')));
     img.onload = () => img.classList.add('loaded');
     img.onerror = () => btn.classList.add('broken');
     if (it.type === 'video') btn.append(el('span', { class: 'badge' }, '▶ Vidéo'));
@@ -774,7 +775,7 @@ function emptyMessage() {
       el('p', {}, 'Pour commencer, glissez vos photos et vidéos sur cette fenêtre, ou copiez-les dans le dossier « À classer ». L’application les range automatiquement par année et par mois.'),
       el('div', { class: 'actions' },
         el('button', { class: 'btn btn-primary', onclick: () => window.api.openFolder('inbox') }, 'Ouvrir le dossier « À classer »'),
-        el('button', { class: 'btn btn-soft', onclick: () => select({ view: 'guide', year: null, month: null }) }, '📖 Lire le guide')));
+        el('button', { class: 'btn btn-soft', onclick: () => select({ view: 'guide', year: null, month: null }) }, icon('circle-help'), 'Lire le guide')));
   }
   if (activeFilterCount() || state.device || state.type !== 'all') {
     return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'),
@@ -792,8 +793,45 @@ function emptyMessage() {
   return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'));
 }
 
+// ---------- Onglets de la barre de gauche : Photos / Albums / Rangement ----------
+const TAB_OF_VIEW = { all: 'photos', album: 'albums', groups: 'albums', review: 'rangement', duplicates: 'rangement', trash: 'rangement' };
+let currentTab = 'photos';
+try { currentTab = localStorage.getItem('tab') || 'photos'; } catch { /* rien */ }
+
+function showTab(tab) {
+  if (!['photos', 'albums', 'rangement'].includes(tab)) return;
+  currentTab = tab;
+  try { localStorage.setItem('tab', tab); } catch { /* rien */ }
+  document.querySelectorAll('.side-tab').forEach((b) => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.side-panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+  updateSideStatus();
+}
+document.querySelectorAll('.side-tab').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+
+// Pastille sur « Rangement » : des photos attendent d'être classées ou vérifiées, ou des doublons.
+function updateTabDot() {
+  const review = state.items.some((i) => !i.trashed && !i.date);
+  const waiting = (typeof inboxCount === 'number' && inboxCount > 0) || review || state.dups.count > 0;
+  $('#tab-dot').hidden = !waiting;
+  $('#tab-dot').parentElement.title = waiting ? 'Des photos vous attendent ici' : '';
+}
+
+// Classement ou copie en cours, visible depuis les autres onglets.
+function updateSideStatus() {
+  const copying = typeof inboxCount === 'number' && inboxCount > 0 && inboxCount !== handledCount && !classifying;
+  const busyNow = classifying || copying;
+  $('#side-status').hidden = !busyNow || currentTab === 'rangement';
+  $('#side-status-text').textContent = classifying ? 'Classement en cours…' : 'Copie en cours…';
+}
+$('#side-status').onclick = () => showTab('rangement');
+
 function select(changes) {
   Object.assign(state, changes);
+  if ('view' in changes && TAB_OF_VIEW[state.view]) showTab(TAB_OF_VIEW[state.view]);
   renderSidebar();
   renderGrid();
 }
@@ -1099,7 +1137,7 @@ function showCurrent() {
   $('#v-pick').hidden = !canPick() || !!it.trashed;
   $('#v-pick').textContent = picked ? '☑ Choisie' : '☐ Choisir';
   $('#v-pick').classList.toggle('on', picked);
-  $('#v-fav').textContent = it.fav ? '♥ Favori' : '♡ Favori';
+  $('#v-fav').replaceChildren(icon('heart', it.fav ? 'ni filled' : 'ni'), 'Favori');
   $('#v-fav').classList.toggle('on', it.fav);
   // Dans la corbeille : seulement « Remettre dans mes photos ».
   $('#v-restore').hidden = !it.trashed;
@@ -1144,7 +1182,7 @@ async function loadDetails(it) {
   }
   if (detailsFor !== it.id) return; // on est déjà passé à une autre photo
   if (d.place) {
-    $('#v-place').textContent = `📍 ${placeText(d.place)}`;
+    $('#v-place').replaceChildren(icon('map-pin', 'ni sm'), placeText(d.place));
     $('#v-place').hidden = false;
   }
   if (infoOpen) renderInfoPanel(it, d);
@@ -1153,26 +1191,26 @@ async function loadDetails(it) {
 function renderInfoPanel(it, d) {
   const body = $('#v-panel-body');
   const row = (ico, lab, val, extra) => el('div', { class: 'v-row' },
-    el('span', { class: 'ico', 'aria-hidden': 'true' }, ico), el('span', { class: 'lab' }, lab), el('span', { class: 'val' }, ...[].concat(val)), ...(extra ? [extra] : []));
+    el('span', { class: 'ico', 'aria-hidden': 'true' }, icon(ico)), el('span', { class: 'lab' }, lab), el('span', { class: 'val' }, ...[].concat(val)), ...(extra ? [extra] : []));
   if (!d) { body.replaceChildren(el('p', { class: 'v-empty' }, 'Lecture des informations…')); return; }
   const rows = [];
-  rows.push(row('📅', 'Date', $('#v-date').textContent.replace(/^./, (c) => c.toUpperCase())));
+  rows.push(row('calendar', 'Date', $('#v-date').textContent.replace(/^./, (c) => c.toUpperCase())));
   if (d.place) {
-    rows.push(row('📍', 'Lieu', [placeText(d.place), el('br'), el('small', {}, `${d.place.lat.toFixed(5)}, ${d.place.lon.toFixed(5)}`)],
-      el('button', { class: 'btn-map', title: 'Ouvre une carte dans votre navigateur Internet', onclick: () => window.api.openMap(d.place.lat, d.place.lon) }, '🗺 Voir sur une carte')));
+    rows.push(row('map-pin', 'Lieu', [placeText(d.place), el('br'), el('small', {}, `${d.place.lat.toFixed(5)}, ${d.place.lon.toFixed(5)}`)],
+      el('button', { class: 'btn-map', title: 'Ouvre une carte dans votre navigateur Internet', onclick: () => window.api.openMap(d.place.lat, d.place.lon) }, icon('map'), 'Voir sur une carte')));
   } else {
-    rows.push(row('📍', 'Lieu', el('small', {}, 'Pas de lieu enregistré dans cette photo (l’appareil n’avait pas le GPS, ou il était éteint).')));
+    rows.push(row('map-pin', 'Lieu', el('small', {}, 'Pas de lieu enregistré dans cette photo (l’appareil n’avait pas le GPS, ou il était éteint).')));
   }
-  if (d.camera) rows.push(row('📷', 'Appareil', d.lens ? [d.camera, el('br'), el('small', {}, d.lens)] : d.camera));
+  if (d.camera) rows.push(row('camera', 'Appareil', d.lens ? [d.camera, el('br'), el('small', {}, d.lens)] : d.camera));
   const settings = [d.fnumber && `f/${d.fnumber}`, d.exposure && `${d.exposure} s`, d.iso && `ISO ${d.iso}`, d.focal].filter(Boolean);
-  if (settings.length) rows.push(row('⚙️', 'Réglages', settings.join('  ·  ')));
+  if (settings.length) rows.push(row('sliders-horizontal', 'Réglages', settings.join('  ·  ')));
   if (d.width && d.height) {
     const mp = (d.width * d.height) / 1e6;
-    rows.push(row('🖼️', 'Dimensions', `${nf.format(d.width)} × ${nf.format(d.height)} pixels${mp >= 1 ? ` (${mp.toFixed(0)} mégapixels)` : ''}`));
+    rows.push(row('image', 'Dimensions', `${nf.format(d.width)} × ${nf.format(d.height)} pixels${mp >= 1 ? ` (${mp.toFixed(0)} mégapixels)` : ''}`));
   }
-  if (d.duration) rows.push(row('⏱️', 'Durée', durationText(d.duration)));
-  if (d.bytes) rows.push(row('💾', 'Taille du fichier', formatSize(d.bytes)));
-  rows.push(row('📁', 'Fichier', [d.name, el('br'), el('small', {}, d.folder)]));
+  if (d.duration) rows.push(row('timer', 'Durée', durationText(d.duration)));
+  if (d.bytes) rows.push(row('hard-drive', 'Taille du fichier', formatSize(d.bytes)));
+  rows.push(row('folder', 'Fichier', [d.name, el('br'), el('small', {}, d.folder)]));
   body.replaceChildren(...rows);
 }
 
@@ -1494,6 +1532,8 @@ async function doRefreshInbox() {
   $('#btn-classify').hidden = inboxCount === 0;
   const waiting = inboxCount > 0 && inboxCount !== handledCount && !classifying;
   $('#inbox-spin').hidden = !waiting;
+  updateTabDot();
+  updateSideStatus();
   if (waiting) $('#inbox-sub').textContent = 'Copie en cours… Le classement commencera tout seul.';
 }
 
@@ -1517,12 +1557,14 @@ function maybeAutoClassify() {
 async function runClassifyUI() {
   if (classifying) return;
   classifying = true;
+  updateSideStatus();
   let summary;
   try {
     summary = await window.api.classify();
     await afterClassify(summary);
   } finally {
     classifying = false;
+    updateSideStatus();
     handledCount = inboxCount;
     lastSeenCount = inboxCount;
     // Fichiers encore en cours de copie : on réessaie dans une minute.
@@ -1826,7 +1868,16 @@ window.api.on('setup:copying', () => {
   $('#w-choose').disabled = true;
 });
 
+// Onglet « Albums » : créer un album = choisir des photos, puis « Ajouter à un album ».
+$('#btn-new-album').onclick = () => {
+  select({ view: 'all', favOnly: false, year: null, month: null });
+  if (!state.selecting) startPicking('choose');
+  $('#sel-hint').textContent = 'Cochez les photos de votre album, puis cliquez sur « Ajouter à un album ».';
+};
+
 // ---------- Démarrage ----------
+hydrateIcons();
+showTab(currentTab);
 // Disque externe qui se réveille : on rassure après quelques secondes.
 const splashTimer = setTimeout(() => {
   $('#splash-hint').textContent = 'Un petit instant… Si vos photos sont sur un disque externe, il est peut-être en train de se réveiller.';
