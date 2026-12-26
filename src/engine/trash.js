@@ -51,6 +51,19 @@ async function trashMany(lib, ids, onProgress = () => {}) {
   return { ids: out, errors };
 }
 
+/** Remet tout un lot. Renvoie { ids: [ids remis], errors }. */
+async function restoreMany(lib, ids, onProgress = () => {}) {
+  const out = [];
+  const errors = [];
+  for (let i = 0; i < ids.length; i++) {
+    onProgress({ done: i, total: ids.length, file: '' });
+    if (out.includes(ids[i])) continue; // déjà remise avec sa jumelle
+    try { out.push(...await restoreItem(lib, ids[i])); } catch (e) { errors.push({ id: ids[i], message: e.message }); }
+  }
+  onProgress({ done: ids.length, total: ids.length, file: '' });
+  return { ids: out, errors };
+}
+
 /** Remet une photo (et sa jumelle) à sa place d'origine. Renvoie les ids remis. */
 async function restoreItem(lib, hash) {
   const rec = lib.items[hash];
@@ -138,4 +151,4 @@ async function deleteDuplicates(lib, onProgress = () => {}) {
   return report;
 }
 
-module.exports = { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates, folderStats };
+module.exports = { trashItem, trashMany, restoreMany, restoreItem, emptyTrash, deleteDuplicates, folderStats };

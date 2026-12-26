@@ -207,17 +207,37 @@ async function setDate(lib, hash, date, opts = {}) {
   const ext = path.extname(src).toLowerCase();
   const stem = cleanFileName(opts.name) || path.parse(src).name.replace(/^\d{4}-\d{2}(-\d{2})?_/, '');
   const name = dayKnown ? baseName(d, stem) : `${year}-${String(month).padStart(2, '0')}_${stem}`;
+  const twins = twinsOf(lib, hash);
   const dest = await freeName(path.join(lib.root, monthFolder(d)), name, ext);
   await safeMove(src, dest, hash);
   const from = rec.path;
-  rec.path = lib.rel(dest);
-  rec.date = toIso(d);
-  rec.dateSource = 'manuel';
-  if (d.hasTime) delete rec.datePrecision;
-  else rec.datePrecision = dayKnown ? 'day' : 'month';
+  const apply = (r, p) => {
+    r.path = lib.rel(p);
+    r.date = toIso(d);
+    r.dateSource = 'manuel';
+    if (d.hasTime) delete r.datePrecision;
+    else r.datePrecision = dayKnown ? 'day' : 'month';
+  };
+  apply(rec, dest);
+  for (const id of twins) {
+    const t = lib.items[id];
+    const tsrc = lib.abs(t.path);
+    const tdest = await freeName(path.dirname(dest), path.parse(dest).name, path.extname(tsrc).toLowerCase());
+    try { await safeMove(tsrc, tdest, id); apply(t, tdest); } catch { /* la photo est rangée ; la vidéo reste où elle était */ }
+  }
   if (opts.save !== false) await lib.save();
   await lib.log({ action: 'date choisie', from, to: rec.path });
+  if (opts.moved) for (const id of twins) opts.moved.add(id);
   return rec;
+}
+
+// Fichiers jumeaux d'une photo (Live Photo : IMG_0001.HEIC + IMG_0001.MOV dans le même dossier).
+function twinsOf(lib, hash) {
+  const stemKey = (p) => path.join(path.dirname(p), path.parse(p).name).toLowerCase();
+  const key = stemKey(lib.items[hash].path);
+  return Object.entries(lib.items)
+    .filter(([h, r]) => h !== hash && !r.trashed && stemKey(r.path) === key)
+    .map(([h]) => h);
 }
 
 /**
@@ -226,18 +246,22 @@ async function setDate(lib, hash, date, opts = {}) {
  */
 async function setDateMany(lib, ids, date, { name = '', onProgress = () => {} } = {}) {
   const base = cleanFileName(name);
+  const moved = new Set(); // vidéos jumelles déjà déplacées avec leur photo
   const width = Math.max(2, String(ids.length).length);
   const done = [];
   const errors = [];
+  let n = 0;
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i];
     const rec = lib.items[id];
     onProgress({ done: i, total: ids.length, file: rec ? path.basename(rec.path) : '' });
+    if (moved.has(id)) { done.push(id); continue; }
     try {
       if (!rec || rec.trashed) throw new Error('Photo introuvable');
-      const stem = base && ids.length > 1 ? `${base} ${String(i + 1).padStart(width, '0')}` : base;
-      await setDate(lib, id, date, { name: stem, save: false });
-      done.push(id);
+      n++;
+      const stem = base && ids.length > 1 ? `${base} ${String(n).padStart(width, '0')}` : base;
+      await setDate(lib, id, date, { name: stem, save: false, moved });
+      done.push(id, ...[...moved].filter((m) => !done.includes(m) && !ids.includes(m)));
     } catch (e) {
       errors.push({ id, message: e.message });
       if (e.message === 'Cette date n’existe pas.') break; // inutile d'essayer les suivantes

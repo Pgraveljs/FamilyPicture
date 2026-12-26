@@ -6,7 +6,7 @@ const { Library } = require('./engine/library');
 const { classifyInbox, setDate, setDateMany, exiftool } = require('./engine/classify');
 const { syncLibrary } = require('./engine/sync');
 const { importPaths } = require('./engine/import');
-const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
+const { trashItem, trashMany, restoreMany, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
 const { groupName, listGroups, checkDestination, copyToFolder, groupDir, deleteGroup } = require('./engine/regroupements');
 const { createHandler, startPrewarm } = require('./media-server');
 const { nearestPlace } = require('./engine/places');
@@ -35,7 +35,7 @@ async function itemDetails(id) {
     fnumber: num(t.FNumber),
     exposure: t.ExposureTime != null ? String(t.ExposureTime) : null,
     iso: num(t.ISO),
-    focal: t.FocalLength != null ? String(t.FocalLength) : null,
+    focal: t.FocalLength != null ? `${parseFloat(String(t.FocalLength)).toLocaleString('fr-CA', { maximumFractionDigits: 1 })} mm` : null,
     width: w, height: h,
     duration: num(t.Duration),
     bytes: st ? st.size : null,
@@ -83,9 +83,10 @@ async function removeOldCopy(oldDir) {
   // original-fs : le fs sans la magie d'Electron, qui voit app.asar comme un dossier.
   const ofs = require('original-fs');
   const exeName = path.basename(process.execPath);
-  const here = path.dirname(process.execPath).toLowerCase();
+  const real = (p) => { try { return ofs.realpathSync.native(p); } catch { return path.resolve(p); } };
+  const here = real(path.dirname(process.execPath)).toLowerCase();
   const dir = path.resolve(oldDir);
-  const low = dir.toLowerCase();
+  const low = real(dir).toLowerCase();
   if (!path.isAbsolute(oldDir) || path.basename(dir).toLowerCase() !== APP_DIR_NAME.toLowerCase()) return;
   if (low === here || here.startsWith(low + path.sep) || low.startsWith(here + path.sep)) return;
   if (!ofs.existsSync(path.join(dir, exeName)) || !ofs.existsSync(path.join(dir, 'resources', 'app.asar'))) return;
@@ -217,6 +218,7 @@ function registerIpc() {
     const changed = new Set(res.done);
     return { ...res, items: lib.list().filter((i) => changed.has(i.id)) };
   }));
+  safeHandle('items:restore', (_e, ids) => exclusive(() => restoreMany(lib, ids, throttle((p) => send('batch:progress', p)))));
   safeHandle('items:trash', (_e, ids) => exclusive(() => trashMany(lib, ids, throttle((p) => send('batch:progress', p)))));
   safeHandle('item:details', (_e, id) => itemDetails(id));
   // Carte : seulement quand la personne clique ; s'ouvre dans son navigateur.

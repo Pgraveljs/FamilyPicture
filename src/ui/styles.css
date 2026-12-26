@@ -770,3 +770,17 @@ body.guide-open .filters, body.guide-open #filter-row { display: none; }
 .guide-hello-icon.guide-icon { width: 52px; height: 52px; border-radius: 16px; }
 .guide-hello-icon .ni { width: 26px; height: 26px; }
 .tile .peek .ni { width: 18px; height: 18px; margin: 0; color: var(--sage-deep); opacity: 1; }
+
+/* QA : panneau Infos qui ne cache plus la flèche, zoom, barres */
+.viewer.info-open .viewer-stage { padding-right: 380px; }
+.viewer.info-open .viewer-nav.next { right: 364px; }
+.zoom-ctl button:disabled { opacity: .3; cursor: default; }
+.zoom-ctl button:disabled:hover { background: transparent; }
+.zoom-ctl #vz-fit { min-width: 104px; }
+.v-row .btn-map + .btn-map { margin-left: 0; }
+.v-actions { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 2; }
+body.no-filters .filters, body.no-filters #filter-row { display: none; }
+.selbar-text { flex: 1 1 200px; }
+.tile .heart .ni { width: 15px; height: 15px; margin: 0; fill: currentColor; opacity: 1; }
+#v-pick.on { background: rgba(255, 255, 255, .24); }
+.v-panel { bottom: 170px; }

@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   details: (id) => ipcRenderer.invoke('item:details', id),
   openMap: (lat, lon) => ipcRenderer.invoke('map:open', lat, lon),
   trashMany: (ids) => ipcRenderer.invoke('items:trash', ids),
+  restoreMany: (ids) => ipcRenderer.invoke('items:restore', ids),
   setDateMany: (ids, date, name) => ipcRenderer.invoke('items:setDate', ids, date, name),
   restore: (id) => ipcRenderer.invoke('item:restore', id),
   emptyTrash: () => ipcRenderer.invoke('trash:empty'),

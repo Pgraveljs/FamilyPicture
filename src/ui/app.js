@@ -82,7 +82,7 @@ function searchText(it) {
 }
 
 function activeFilterCount() {
-  return [state.search.trim(), state.from, state.to, state.favOnly, state.device].filter(Boolean).length;
+  return [state.search.trim(), state.from, state.to, state.device].filter(Boolean).length;
 }
 
 // Filtres valables partout : type, appareil, recherche, période.
@@ -139,7 +139,6 @@ function renderSidebar() {
   // « Favoris » est actif quand on filtre sur les favoris sans année choisie.
   const activeNav = state.view !== 'all' ? state.view : (state.year ? null : (state.favOnly ? 'favorites' : 'all'));
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === activeNav));
-  $('#f-fav').checked = state.favOnly;
   renderAlbumsNav();
   const n = activeFilterCount();
   $('#filters-badge').textContent = n;
@@ -156,6 +155,7 @@ function renderSidebar() {
   const years = [...byYear.keys()].sort((a, b) => b - a);
   const nav = $('#years');
   nav.replaceChildren();
+  nav.previousElementSibling.hidden = !years.length;
   for (const y of years) {
     const months = byYear.get(y);
     const total = [...months.values()].reduce((a, b) => a + b, 0);
@@ -284,7 +284,7 @@ function renderHeader() {
   if (state.view === 'trash') {
     title = 'Corbeille';
     subtitle = state.list.length
-      ? `${countLabel(state.list)} · elles restent ici tant que la corbeille n’est pas vidée.`
+      ? `${countLabel(state.list)} · Pour en récupérer une, ouvrez-la puis « Remettre dans mes photos ». Elles restent ici tant que la corbeille n’est pas vidée.`
       : '';
   }
   if (state.view === 'duplicates') { title = 'Doublons'; subtitle = ''; }
@@ -302,13 +302,16 @@ function renderHeader() {
   const actions = $('#view-actions');
   actions.replaceChildren();
   if (state.view === 'trash' && state.list.length) {
-    actions.append(el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'));
+    actions.append(
+      el('button', { class: 'btn btn-soft', onclick: restoreAllFlow }, icon('undo-2'), 'Tout remettre en place'),
+      el('button', { class: 'btn btn-danger', onclick: emptyTrashFlow }, 'Vider la corbeille'),
+    );
   }
   if (pickableView() && state.list.length && !state.selecting) {
     actions.append(el('button', { class: 'btn btn-soft', onclick: () => startPicking('choose') }, icon('square-check'), 'Choisir des photos'));
   }
   if (deletableView() && state.list.length && !state.selecting) {
-    actions.append(el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => startPicking('delete') }, icon('trash-2'), 'Effacer des photos'));
+    actions.append(el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => startPicking('delete') }, icon('trash-2'), 'Supprimer des photos'));
   }
   if (state.view === 'album' && !state.selecting) {
     if (state.list.length) {
@@ -395,10 +398,10 @@ function renderSelbar() {
   $('#sel-trash').hidden = !del;
   $('#sel-trash').disabled = !n;
   if (del) {
-    $('#sel-count').textContent = n ? `${countLabel(picked)} à effacer` : 'Effacer des photos';
+    $('#sel-count').textContent = n ? `${countLabel(picked)} à mettre à la corbeille` : 'Supprimer des photos';
     $('#sel-hint').textContent = n
       ? 'Cliquez sur « Mettre à la corbeille » : une confirmation vous sera demandée.'
-      : 'Cliquez sur les photos à effacer. Astuce : Maj + clic choisit toute une série.';
+      : 'Cliquez sur les photos à supprimer. Astuce : Maj + clic coche toute une série.';
     $('#sel-remove').hidden = true;
     $('#sel-clear').hidden = !n;
     return;
@@ -566,7 +569,7 @@ function renderAlbumsNav() {
   const nav = $('#albums');
   nav.replaceChildren();
   if (!state.albums.length) {
-    nav.append(el('p', { class: 'side-hint' }, 'Pour en créer un : « ☑ Choisir des photos », puis « Ajouter à un album ».'));
+    nav.append(el('p', { class: 'side-hint' }, 'Cliquez sur « Créer un album » : cochez les photos, puis « Ajouter à un album ».'));
     return;
   }
   const live = new Set(state.items.filter((i) => !i.trashed).map((i) => i.id));
@@ -664,16 +667,16 @@ function groupsPanel() {
   const intro = el('p', {}, 'Des copies de photos, rangées dans des dossiers pour les exporter (imprimeur, clé USB, livre photo…). Une fois exportées, vous pouvez les effacer : les photos originales restent dans vos photos.');
   if (!state.groups.length) {
     return el('div', {}, el('h3', {}, 'Aucun regroupement temporaire'), intro,
-      el('p', {}, 'Pour en faire un : « ☑ Choisir des photos », puis « Copier pour exporter ».'));
+      el('p', {}, 'Pour en faire un : « Choisir des photos », puis « Copier pour exporter ».'));
   }
   const list = el('ul', { class: 'group-list' });
   for (const g of state.groups) {
     list.append(el('li', {},
       el('div', { class: 'group-text' },
-        el('strong', {}, `📤 ${g.name}`),
+        el('strong', {}, icon('folder-up', 'ni sm'), g.name),
         el('span', { class: 'muted' }, `${plural(g.count, 'fichier', 'fichiers')} · ${formatSize(g.bytes)}`)),
       el('button', { class: 'btn btn-soft', onclick: () => openGroupFolder(g.name) }, 'Ouvrir le dossier'),
-      el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => deleteGroupFlow(g) }, 'Effacer')));
+      el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => deleteGroupFlow(g) }, 'Supprimer les copies')));
   }
   return el('div', { class: 'panel groups-panel' }, el('h3', {}, plural(state.groups.length, 'regroupement', 'regroupements')), intro, list);
 }
@@ -736,7 +739,7 @@ function duplicatesPanel() {
     el('p', {}, 'Ils ont été mis de côté pendant le classement. Avant de les supprimer, l’application vérifie à nouveau que chaque fichier est bien la copie exacte d’une photo toujours présente. Les autres sont gardés.'),
     el('div', { class: 'actions' },
       el('button', { class: 'btn btn-danger', onclick: deleteDuplicatesFlow }, 'Supprimer les doublons'),
-      el('button', { class: 'btn btn-soft', onclick: () => window.api.openFolder('duplicates') }, 'Voir le dossier')));
+      el('button', { class: 'btn btn-soft', onclick: () => window.api.openFolder('duplicates') }, 'Ouvrir le dossier')));
 }
 
 function fillSection(section) {
@@ -761,7 +764,7 @@ function fillSection(section) {
     img.onload = () => img.classList.add('loaded');
     img.onerror = () => btn.classList.add('broken');
     if (it.type === 'video') btn.append(el('span', { class: 'badge' }, '▶ Vidéo'));
-    if (it.fav) btn.append(el('span', { class: 'heart' }, '♥'));
+    if (it.fav) btn.append(el('span', { class: 'heart' }, icon('heart')));
     frag.append(btn);
   });
   tiles.append(frag);
@@ -777,31 +780,32 @@ function emptyMessage() {
         el('button', { class: 'btn btn-primary', onclick: () => window.api.openFolder('inbox') }, 'Ouvrir le dossier « À classer »'),
         el('button', { class: 'btn btn-soft', onclick: () => select({ view: 'guide', year: null, month: null }) }, icon('circle-help'), 'Lire le guide')));
   }
-  if (activeFilterCount() || state.device || state.type !== 'all') {
+  if (state.favOnly && !state.year && !activeFilterCount() && state.view === 'all') {
+    return el('div', {}, el('h3', {}, 'Pas encore de favoris'), el('p', {}, 'Ouvrez une photo et cliquez sur « Favori » (le cœur) pour la retrouver ici.'));
+  }
+  if (activeFilterCount() || state.type !== 'all') {
     return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'),
-      el('button', { class: 'btn btn-soft', onclick: clearFilters }, 'Effacer les filtres'));
+      el('button', { class: 'btn btn-soft', onclick: clearFilters }, 'Enlever les filtres'));
   }
   if (state.view === 'album') {
     return el('div', {}, el('h3', {}, 'Cet album est vide'),
-      el('p', {}, 'Pour y mettre des photos : allez dans « Toutes les photos », cliquez sur « ☑ Choisir des photos », puis sur « Ajouter à un album ». Les photos ne sont ni copiées ni déplacées.'));
+      el('p', {}, 'Pour y mettre des photos : allez dans « Toutes les photos », cliquez sur « Choisir des photos », puis sur « Ajouter à un album ». Les photos ne sont ni copiées ni déplacées.'));
   }
   if (state.view === 'review') return el('div', {}, el('h3', {}, 'Tout est en ordre ✓'), el('p', {}, 'Toutes vos photos ont une date.'));
   if (state.view === 'trash') return el('div', {}, el('h3', {}, 'La corbeille est vide'), el('p', {}, 'Les photos que vous supprimez arrivent ici. Vous pouvez les remettre en place tant que la corbeille n’est pas vidée.'));
   if (state.favOnly && !state.year) {
-    return el('div', {}, el('h3', {}, 'Aucun favori pour l’instant'), el('p', {}, 'Ouvrez une photo et cliquez sur « ♡ Favori » pour la retrouver ici.'));
+    return el('div', {}, el('h3', {}, 'Aucun favori pour l’instant'), el('p', {}, 'Ouvrez une photo et cliquez sur « Favori » (le cœur) pour la retrouver ici.'));
   }
   return el('div', {}, el('h3', {}, 'Aucune photo'), el('p', {}, 'Aucune photo ne correspond à ces filtres.'));
 }
 
 // ---------- Onglets de la barre de gauche : Photos / Albums / Rangement ----------
 const TAB_OF_VIEW = { all: 'photos', album: 'albums', groups: 'albums', review: 'rangement', duplicates: 'rangement', trash: 'rangement' };
-let currentTab = 'photos';
-try { currentTab = localStorage.getItem('tab') || 'photos'; } catch { /* rien */ }
+let currentTab = 'photos'; // au démarrage, la vue est « Toutes les photos »
 
 function showTab(tab) {
   if (!['photos', 'albums', 'rangement'].includes(tab)) return;
   currentTab = tab;
-  try { localStorage.setItem('tab', tab); } catch { /* rien */ }
   document.querySelectorAll('.side-tab').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('active', on);
@@ -815,7 +819,7 @@ document.querySelectorAll('.side-tab').forEach((b) => { b.onclick = () => showTa
 // Pastille sur « Rangement » : des photos attendent d'être classées ou vérifiées, ou des doublons.
 function updateTabDot() {
   const review = state.items.some((i) => !i.trashed && !i.date);
-  const waiting = (typeof inboxCount === 'number' && inboxCount > 0) || review || state.dups.count > 0;
+  const waiting = (typeof inboxCount === 'number' && inboxCount > 0) || review;
   $('#tab-dot').hidden = !waiting;
   $('#tab-dot').parentElement.title = waiting ? 'Des photos vous attendent ici' : '';
 }
@@ -831,6 +835,13 @@ $('#side-status').onclick = () => showTab('rangement');
 
 function select(changes) {
   Object.assign(state, changes);
+  if (state.selecting && !canPick()) {
+    state.selecting = false;
+    state.selected.clear();
+    state.lastPick = -1;
+    document.body.classList.remove('selecting', 'deleting');
+  }
+  document.body.classList.toggle('no-filters', ['duplicates', 'groups', 'guide'].includes(state.view));
   if ('view' in changes && TAB_OF_VIEW[state.view]) showTab(TAB_OF_VIEW[state.view]);
   renderSidebar();
   renderGrid();
@@ -1102,6 +1113,8 @@ function openViewer(index) {
 function closeViewer() {
   $('#viewer').hidden = true;
   $('#v-stage').replaceChildren();
+  dateEditFor = null;
+  if (state.needsReload) { state.needsReload = false; state.dirty = false; reloadItems({ keepScroll: true }); return; }
   if (state.dirty) { state.dirty = false; renderSidebar(); renderGrid({ keepScroll: true }); }
 }
 
@@ -1135,7 +1148,7 @@ function showCurrent() {
   loadDetails(it);
   const picked = state.selected.has(it.id);
   $('#v-pick').hidden = !canPick() || !!it.trashed;
-  $('#v-pick').textContent = picked ? '☑ Choisie' : '☐ Choisir';
+  $('#v-pick').replaceChildren(icon('square-check'), picked ? 'Cochée' : 'Cocher');
   $('#v-pick').classList.toggle('on', picked);
   $('#v-fav').replaceChildren(icon('heart', it.fav ? 'ni filled' : 'ni'), 'Favori');
   $('#v-fav').classList.toggle('on', it.fav);
@@ -1143,8 +1156,7 @@ function showCurrent() {
   $('#v-restore').hidden = !it.trashed;
   $('#v-fav').hidden = it.trashed;
   $('#v-trash').hidden = it.trashed;
-  $('#v-show').hidden = it.trashed;
-  $('#v-setdate').hidden = !!it.date || it.trashed;
+  $('#v-setdate').hidden = (!!it.date && dateEditFor !== it.id) || it.trashed;
   resetDateLists();
   $('#v-prev').disabled = state.viewerIndex <= 0;
   $('#v-next').disabled = state.viewerIndex >= state.list.length - 1;
@@ -1175,7 +1187,10 @@ async function loadDetails(it) {
   let d = detailsCache.get(it.id);
   if (!d) {
     const res = await window.api.details(it.id);
-    if (res?.error) return;
+    if (res?.error) {
+      if (detailsFor === it.id && infoOpen) $('#v-panel-body').replaceChildren(el('p', { class: 'v-empty' }, 'Les informations de cette photo ne peuvent pas être lues.'));
+      return;
+    }
     d = res;
     detailsCache.set(it.id, d);
     if (detailsCache.size > 300) detailsCache.delete(detailsCache.keys().next().value);
@@ -1210,13 +1225,18 @@ function renderInfoPanel(it, d) {
   }
   if (d.duration) rows.push(row('timer', 'Durée', durationText(d.duration)));
   if (d.bytes) rows.push(row('hard-drive', 'Taille du fichier', formatSize(d.bytes)));
-  rows.push(row('folder', 'Fichier', [d.name, el('br'), el('small', {}, d.folder)]));
+  rows.push(row('folder', 'Fichier', [d.name, el('br'), el('small', {}, d.folder)],
+    el('div', { class: 'v-actions' },
+      it.trashed ? null : el('button', { class: 'btn-map', onclick: () => editDate(it) }, icon('calendar'), 'Changer la date'),
+      el('button', { class: 'btn-map', onclick: () => window.api.showInFolder(it.id) }, icon('folder-open'), 'Ouvrir le dossier'))));
   body.replaceChildren(...rows);
 }
 
 function toggleInfo(on = !infoOpen) {
   infoOpen = on;
   $('#v-panel').hidden = !on;
+  $('#viewer').classList.toggle('info-open', on);
+  requestAnimationFrame(() => vzFit());
   $('#v-info').classList.toggle('on', on);
   const it = state.list[state.viewerIndex];
   if (on && it) renderInfoPanel(it, detailsCache.get(it.id) || null);
@@ -1284,7 +1304,9 @@ function vzRender(instant = false) {
   img.classList.toggle('instant', instant);
   img.classList.toggle('zoomed', vz.s > 1.001);
   img.style.transform = Math.abs(vz.s - 1) > 0.001 ? `translate(${vz.x}px, ${vz.y}px) scale(${vz.s})` : '';
-  $('#vz-fit').textContent = `${Math.round(vz.s * 100)} %`;
+  $('#vz-fit').textContent = Math.abs(vz.s - 1) < 0.001 ? 'Taille écran' : `${Math.round(vz.s * 100)} %`;
+  $('#vz-out').disabled = vz.s <= VZ_MIN + 0.001;
+  $('#vz-in').disabled = vz.s >= vzMax() - 0.001;
 }
 
 // Zoome vers un point de l'écran (la position de la souris) : ce point reste sous la souris.
@@ -1377,10 +1399,21 @@ async function toggleFavorite() {
   const tile = document.querySelector(`.tile[data-id="${it.id}"]`);
   if (tile) {
     tile.querySelector('.heart')?.remove();
-    if (it.fav) tile.append(el('span', { class: 'heart' }, '♥'));
+    if (it.fav) tile.append(el('span', { class: 'heart' }, icon('heart')));
   }
   state.dirty = true;
   showCurrent();
+}
+
+let dateEditFor = null;
+function editDate(it) {
+  dateEditFor = it.id;
+  const d = parseDate(it.date);
+  if (d) Object.assign(lastDate, { year: String(d.getFullYear()), month: String(d.getMonth() + 1) });
+  $('#v-setdate').hidden = false;
+  resetDateLists();
+  $('#v-year').focus();
+  requestAnimationFrame(() => vzFit()); // la barre du bas a grandi
 }
 
 $('#v-setdate').addEventListener('submit', async (e) => {
@@ -1395,8 +1428,10 @@ $('#v-setdate').addEventListener('submit', async (e) => {
   if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
   if (res?.error) { showMessage('Impossible de ranger cette photo', res.error); return; }
   Object.assign(it, res.item);
-  state.list.splice(state.viewerIndex, 1); // elle quitte « À vérifier »
+  dateEditFor = null;
   state.dirty = true;
+  if (state.view !== 'review') { detailsCache.delete(it.id); showCurrent(); return; } // date corrigée : on reste sur la photo
+  state.list.splice(state.viewerIndex, 1); // elle quitte « À vérifier »
   if (state.viewerIndex >= state.list.length) state.viewerIndex = state.list.length - 1;
   if (state.viewerIndex < 0) closeViewer(); else showCurrent();
 });
@@ -1437,10 +1472,28 @@ async function restoreCurrent() {
   dropFromList(res.ids);
 }
 
+async function restoreAllFlow() {
+  const ids = state.items.filter((i) => i.trashed).map((i) => i.id);
+  if (!ids.length) return;
+  const ok = await confirmDialog(`Remettre ${plural(ids.length, 'photo', 'photos')} en place ?`,
+    `${ids.length > 1 ? 'Elles retournent' : 'Elle retourne'} à ${ids.length > 1 ? 'leur' : 'sa'} place d’origine, dans vos photos.`, 'Tout remettre en place');
+  if (!ok) return;
+  if (ids.length > 20) { showModal('Remise en place…'); $('#m-count').textContent = `0 sur ${nf.format(ids.length)}`; }
+  const res = await window.api.restoreMany(ids);
+  if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
+  if (res?.error) { showMessage('Impossible de remettre les photos', res.error); return; }
+  const back = new Set(res.ids);
+  for (const it of state.items) if (back.has(it.id)) it.trashed = false;
+  if (res.errors.length) showMessage('Remise en place terminée, avec des erreurs', errorsText(res.errors));
+  else closeModal();
+  renderSidebar();
+  renderGrid();
+}
+
 async function emptyTrashFlow() {
   const n = state.items.filter((i) => i.trashed).length;
   const ok = await confirmDialog('Vider la corbeille ?',
-    `${plural(n, 'élément sera supprimé', 'éléments seront supprimés')} définitivement. Cette action ne peut pas être annulée.`,
+    `${plural(n, 'photo sera supprimée', 'photos seront supprimées')} définitivement. Cette action ne peut pas être annulée.`,
     'Vider la corbeille', true);
   if (!ok) return;
   const res = await window.api.emptyTrash();
@@ -1482,7 +1535,6 @@ function togglePickCurrent() {
   showCurrent();
 }
 $('#v-pick').onclick = togglePickCurrent;
-$('#v-show').onclick = () => window.api.showInFolder(state.list[state.viewerIndex]?.id);
 
 document.addEventListener('keydown', (e) => {
   if (!$('#modal').hidden) return; // une fenêtre de confirmation a la main
@@ -1663,7 +1715,7 @@ function showSummary(s) {
   ul.replaceChildren();
   const line = (txt) => ul.append(el('li', {}, txt));
   if (s.classes) line(`✅ ${plural(s.classes, 'photo rangée', 'photos rangées')}`);
-  else if (s.doublons && !s.aVerifier) line('✅ Aucune nouvelle photo : vous les aviez déjà toutes');
+  else if (s.doublons && !s.aVerifier) line('Aucune nouvelle photo : vous les aviez déjà toutes');
   if (s.doublons) line(`🔁 ${plural(s.doublons, 'doublon mis de côté', 'doublons mis de côté')} (dossier « Doublons »)`);
   if (s.aVerifier) line(`⚠️ ${plural(s.aVerifier, 'photo sans date', 'photos sans date')} : voir « À vérifier »`);
   if (s.ignores) line(`📄 ${plural(s.ignores, 'autre fichier', 'autres fichiers')} (pas des photos) mis dans « Autres fichiers »`);
@@ -1685,6 +1737,7 @@ async function reloadItems({ keepScroll = false } = {}) {
   renderDevices();
   renderSidebar();
   renderGrid({ keepScroll });
+  if (res.notice) showMessage('Vos photos ont été vérifiées', res.notice);
   return res;
 }
 
@@ -1719,7 +1772,7 @@ window.api.on('sync:end', () => { if ($('#m-close').hidden) $('#modal').hidden =
 // Des photos ont été ajoutées, supprimées ou déplacées dans l'Explorateur : on recharge sans perdre sa place.
 window.api.on('library:changed', () => {
   if ($('#viewer').hidden) reloadItems({ keepScroll: true });
-  else state.dirty = true;
+  else state.needsReload = true;
 });
 let classifyStartedAt = 0;
 window.api.on('classify:start', () => {
@@ -1782,7 +1835,6 @@ $('#f-search').oninput = (e) => {
 };
 const fromPicker = new DatePicker($('#f-from'), (v) => select({ from: v }));
 const toPicker = new DatePicker($('#f-to'), (v) => select({ to: v }), () => state.from);
-$('#f-fav').onchange = (e) => select({ favOnly: e.target.checked, view: ['duplicates', 'groups', 'guide'].includes(state.view) ? 'all' : state.view });
 function clearFilters() {
   $('#f-search').value = '';
   fromPicker.set('');
@@ -1871,8 +1923,8 @@ window.api.on('setup:copying', () => {
 // Onglet « Albums » : créer un album = choisir des photos, puis « Ajouter à un album ».
 $('#btn-new-album').onclick = () => {
   select({ view: 'all', favOnly: false, year: null, month: null });
-  if (!state.selecting) startPicking('choose');
-  $('#sel-hint').textContent = 'Cochez les photos de votre album, puis cliquez sur « Ajouter à un album ».';
+  if (!state.selecting || state.pickMode !== 'choose') startPicking('choose');
+  $('#sel-hint').textContent = 'Étape 1 : cochez les photos de votre album. Étape 2 : cliquez sur « Ajouter à un album ».';
 };
 
 // ---------- Démarrage ----------
@@ -1909,9 +1961,8 @@ function showSyncPill(on) {
 window.api.on('library:synced', async ({ changed } = {}) => {
   showSyncPill(false);
   if (!changed) { refreshInbox(); return; }
-  if (!$('#viewer').hidden) { state.dirty = true; return; }
-  const res = await reloadItems({ keepScroll: true });
-  if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
+  if (!$('#viewer').hidden) { state.needsReload = true; return; }
+  await reloadItems({ keepScroll: true });
   refreshInbox();
 });
 
@@ -1925,7 +1976,6 @@ async function start() {
   const res = await reloadItems();
   hideSplash();
   showSyncPill(!!res?.syncing);
-  if (res?.notice) showMessage('Bibliothèque vérifiée', res.notice);
   refreshInbox();
   refreshGroups();
   // Même quand la fenêtre n'est pas au premier plan (on copie des photos avec l'Explorateur) :

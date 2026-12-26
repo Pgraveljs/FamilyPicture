@@ -25,9 +25,12 @@ const MAX_JOBS = 4;
 let running = 0;
 const waiting = [];
 async function limited(fn) {
-  if (running >= MAX_JOBS) await new Promise((r) => waiting.push(r));
-  running++;
-  try { return await fn(); } finally { running--; waiting.pop()?.(); }
+  if (running >= MAX_JOBS) await new Promise((r) => waiting.push(r)); // la place nous est passée telle quelle
+  else running++;
+  try { return await fn(); } finally {
+    const next = waiting.pop();
+    if (next) next(); else running--;
+  }
 }
 let lastDemand = 0; // dernière vignette demandée par l'écran
 
