@@ -1,4 +1,4 @@
-// Regroupements temporaires : COPIES de photos choisies, pour les exporter
+// Copies à exporter : COPIES de photos choisies, pour les exporter
 // (imprimeur, clé USB, projet de livre photo…). Les photos de la bibliothèque ne bougent pas.
 // À ne pas confondre avec les albums (library.js), qui regroupent sans rien copier.
 const fsp = require('fs/promises');
@@ -89,11 +89,11 @@ async function copyToFolder(lib, ids, destDir, onProgress = () => {}) {
   return report;
 }
 
-// Chemin d'un regroupement de la bibliothèque, seulement s'il est bien directement dans « Regroupements temporaires ».
+// Chemin d'un dossier de copies, seulement s'il est bien directement dans « Copies à exporter ».
 function groupDir(lib, name) {
   const dir = path.join(lib.paths.exports, String(name || ''));
   if (!name || path.dirname(dir) !== lib.paths.exports || path.basename(dir) !== name) {
-    throw new Error('Regroupement introuvable.');
+    throw new Error('Dossier de copies introuvable.');
   }
   return dir;
 }

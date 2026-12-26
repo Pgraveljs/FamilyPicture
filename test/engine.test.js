@@ -9,8 +9,9 @@ const { Library } = require('../src/engine/library');
 const { classifyInbox, setDate, setDateMany, cleanFileName, exiftool } = require('../src/engine/classify');
 const { syncLibrary } = require('../src/engine/sync');
 const { importPaths } = require('../src/engine/import');
-const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
+const { trashItem, trashMany, restoreMany, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
 const { fromFileName } = require('../src/engine/dates');
+const { nearestPlace } = require('../src/engine/places');
 const { groupName, listGroups, checkDestination, copyToFolder, deleteGroup } = require('../src/engine/regroupements');
 
 // Petite image JPEG valide (1×1) ; chaque date EXIF écrite la rend unique.
@@ -446,7 +447,7 @@ test('album : photo supprimée pour de bon (corbeille vidée) → retirée de l�
   assert.deepEqual(lib.albumList()[0].ids.sort(), ids.slice(1).sort());
 });
 
-// ---------- Regroupements temporaires (copies pour exporter) ----------
+// ---------- Copies à exporter ----------
 test('regroupement temporaire : copies, originaux en place, complété sans double', async () => {
   const ids = await threePhotos();
   const dir = path.join(lib.paths.exports, groupName('Vacances : Gaspésie / 2026'));
@@ -533,4 +534,46 @@ test('mode effacer : un lot mis à la corbeille d’un coup, puis remis en place
   assert.equal(filesIn(path.join(lib.root, '2020')).length, 0);
   await restoreItem(lib, ids[0]);
   assert.ok(!lib.items[ids[0]].trashed);
+});
+
+test('lieu de la photo : ville la plus proche, sans Internet', () => {
+  assert.deepEqual(nearestPlace(46.9900, 6.9300), { city: 'Neuchâtel', region: '', country: 'Suisse', km: 0 });
+  assert.equal(nearestPlace(48.8584, 2.2945).city, 'Paris'); // tour Eiffel : Paris, pas le nom du quartier
+  assert.equal(nearestPlace(46.2, 6.15).city, 'Genève'); // nom français
+  assert.equal(nearestPlace(45.57, -73.69).city, 'Laval'); // une vraie ville à côté de Montréal reste elle-même
+  assert.equal(nearestPlace(45.5, -73.57).region, 'Québec');
+  assert.equal(nearestPlace(0, 0), null); // GPS pas accroché
+  assert.equal(nearestPlace(NaN, 3), null);
+});
+
+test('date pour un lot : la vidéo d’une Live Photo suit sa photo, numérotation sans trou', { skip: !hasVideo && 'pas de vidéo d’exemple' }, async () => {
+  fs.mkdirSync(lib.paths.review, { recursive: true });
+  fs.writeFileSync(path.join(lib.paths.review, 'IMG_1.jpg'), Buffer.concat([JPEG, Buffer.from('1')]));
+  fs.copyFileSync(SAMPLE_MP4, path.join(lib.paths.review, 'IMG_1.mp4'));
+  fs.writeFileSync(path.join(lib.paths.review, 'IMG_2.jpg'), Buffer.concat([JPEG, Buffer.from('2')]));
+  await syncLibrary(lib);
+  const idOf = (n) => Object.keys(lib.items).find((id) => lib.items[id].path.endsWith(n));
+  const ids = [idOf('IMG_1.jpg'), idOf('IMG_1.mp4'), idOf('IMG_2.jpg')];
+  const res = await setDateMany(lib, ids, { year: 2001, month: 5 }, { name: 'Pâques' });
+  assert.equal(res.errors.length, 0);
+  const dir = path.join('2001', '2001-05 Mai');
+  assert.equal(lib.items[ids[0]].path, path.join(dir, '2001-05_Pâques 01.jpg'));
+  assert.equal(lib.items[ids[1]].path, path.join(dir, '2001-05_Pâques 01.mp4'));
+  assert.equal(lib.items[ids[2]].path, path.join(dir, '2001-05_Pâques 02.jpg'));
+  // Tout remettre de la corbeille d'un coup
+  await trashMany(lib, [ids[2]]);
+  const back = await restoreMany(lib, [ids[2]]);
+  assert.deepEqual(back.ids, [ids[2]]);
+  assert.ok(!lib.items[ids[2]].trashed);
+});
+
+test('ancien dossier « Regroupements temporaires » : renommé en « Copies à exporter », copies gardées', async () => {
+  const old = path.join(lib.root, '📤 Regroupements temporaires', 'Noël');
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'a.jpg'), JPEG);
+  lib.close();
+  lib = await new Library(lib.root).open();
+  assert.ok(fs.existsSync(path.join(lib.root, '📤 Copies à exporter', 'Noël', 'a.jpg')));
+  assert.ok(!fs.existsSync(path.join(lib.root, '📤 Regroupements temporaires')));
+  assert.deepEqual((await listGroups(lib)).map((g) => g.name), ["Noël"]);
 });

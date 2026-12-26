@@ -12,7 +12,7 @@ const FOLDERS = {
   data: '.photos-de-famille',
   other: '🗂️ Autres fichiers', // créé seulement si besoin
   trash: '🗑️ Corbeille', // créé seulement si besoin
-  exports: '📤 Regroupements temporaires', // copies de photos choisies, pour les exporter ; créé seulement si besoin
+  exports: '📤 Copies à exporter', // copies de photos choisies, pour les exporter ; créé seulement si besoin
 };
 const CREATED_AT_OPEN = ['inbox', 'review', 'duplicates', 'data'];
 
@@ -80,10 +80,12 @@ class Library {
       const a = JSON.parse(row.data);
       this.albums.set(row.name, { created: a.created, ids: new Set(a.ids) });
     }
-    // Ancien nom du dossier des copies (version précédente).
-    const oldExports = path.join(this.root, '📚 Albums');
-    if ((await exists(oldExports)) && !(await exists(this.paths.exports))) {
-      await fsp.rename(oldExports, this.paths.exports).catch(() => {});
+    // Anciens noms du dossier des copies à exporter : renommé une seule fois.
+    for (const old of ['📤 Regroupements temporaires', '📚 Albums']) {
+      const oldExports = path.join(this.root, old);
+      if ((await exists(oldExports)) && !(await exists(this.paths.exports))) {
+        await fsp.rename(oldExports, this.paths.exports).catch(() => {});
+      }
     }
     // Seulement à la création de la base : une bibliothèque vidée ne doit pas ressusciter l'ancien index.
     if (isNew) await this._migrateLegacyIndex();

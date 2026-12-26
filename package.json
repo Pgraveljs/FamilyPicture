@@ -12,14 +12,17 @@
     "test": "node --test \"test/**/*.test.js\"",
     "make-icon": "electron scripts/make-icon.js",
     "dist": "node scripts/package.js",
-    "simulation": "node scripts/simulation.js"
+    "simulation": "node scripts/simulation.js",
+    "places": "node scripts/build-places.js",
+    "icons": "node scripts/build-icons.js"
   },
   "dependencies": {
     "exiftool-vendored": "^29.0.0"
   },
   "devDependencies": {
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "lucide-static": "^1.96.0"
   },
   "build": {
     "appId": "ca.famille.photos",

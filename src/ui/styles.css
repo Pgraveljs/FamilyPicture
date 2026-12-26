@@ -686,3 +686,101 @@ body.guide-open .filters, body.guide-open #filter-row { display: none; }
 
 /* Petite pastille « Vérification de vos dossiers… » pendant la vérification en arrière-plan */
 .sync-pill { position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); font-size: 14px; color: var(--muted); }
+
+/* Visionneuse : la zone de la photo a une taille fixe (sinon une photo haute dépasse de l'écran) */
+.viewer-stage { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+.viewer-stage img.zoomable { max-width: none; max-height: none; }
+.viewer-stage img.zoomable.fitting { visibility: hidden; }
+
+/* Barre de gauche : Albums et Copies à exporter bien distincts */
+.sidebar-sub { margin: 8px 14px -2px; font-size: 12.5px; line-height: 1.4; color: var(--side-muted); }
+.views.groups-nav .nav-item { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; row-gap: 2px; }
+.views.groups-nav .nav-item small { grid-column: 1 / -1; font-size: 12px; color: var(--side-muted); text-align: left; }
+.views.groups-nav .nav-item.active small { color: rgba(255, 255, 255, .8); }
+[data-theme="tricot"] .views.groups-nav .nav-item.active small { color: inherit; opacity: .75; }
+
+/* ---------- Visionneuse : lieu et panneau « Infos » ---------- */
+.v-place { font-size: 15px; color: rgba(255, 255, 255, .85); }
+.v-panel {
+  position: absolute; top: 80px; right: 22px; bottom: 120px; z-index: 3; width: 320px; overflow-y: auto;
+  padding: 18px 20px; border-radius: 20px; color: #fff;
+  background: rgba(20, 24, 22, .72); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, .1);
+  animation: fade .2s ease;
+}
+.v-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.v-panel-head h3 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 21px; }
+.v-panel-head button { border: 0; background: rgba(255, 255, 255, .12); color: #fff; width: 32px; height: 32px; border-radius: 50%; }
+.v-row { display: grid; grid-template-columns: 30px 1fr; gap: 2px 8px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+.v-row:first-child { border-top: 0; }
+.v-row .ico { font-size: 18px; grid-row: span 2; }
+.v-row .lab { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: rgba(255, 255, 255, .55); }
+.v-row .val { font-size: 15px; line-height: 1.45; word-break: break-word; }
+.v-row .val small { color: rgba(255, 255, 255, .6); font-size: 13px; }
+.v-row .btn-map { grid-column: 2; justify-self: start; margin-top: 6px; border: 0; border-radius: 999px; padding: 7px 14px; background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-size: 14px; }
+.v-row .btn-map:hover { background: rgba(255, 255, 255, .24); }
+.v-panel .v-empty { color: rgba(255, 255, 255, .6); font-size: 14px; line-height: 1.5; }
+#v-info.on { background: rgba(255, 255, 255, .22); }
+[data-theme="tricot"] .v-panel { background: rgba(47, 38, 54, .78); border: 2px dashed rgba(247, 185, 201, .45); }
+
+/* ---------- Barre de gauche en trois onglets ---------- */
+.sidebar { overflow: hidden; gap: 14px; }
+.side-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: var(--side-hover); }
+.side-tab {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 0; background: transparent; color: var(--side-muted); padding: 9px 4px 8px; border-radius: 12px;
+  font: inherit; font-size: 13px; font-weight: 600; transition: background .15s, color .15s;
+}
+.side-tab .ni { width: 22px; height: 22px; margin: 0; }
+.side-tab:hover { color: var(--side-text); background: rgba(255, 255, 255, .5); }
+.side-tab.active { background: var(--panel); color: var(--sage-deep); box-shadow: var(--shadow-sm); }
+.tab-dot { position: absolute; top: 7px; right: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); border: 2px solid var(--side-bg); }
+.side-status {
+  display: flex; align-items: center; gap: 10px; border: 0; border-radius: 12px; padding: 9px 12px;
+  background: var(--panel); color: var(--side-text); font: inherit; font-size: 14px; text-align: left; box-shadow: var(--shadow-sm);
+}
+.side-panels { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.side-panels:hover { scrollbar-color: #b9c6bc transparent; }
+.side-panel { display: flex; flex-direction: column; gap: 18px; padding-bottom: 6px; }
+.side-panel[hidden] { display: none; }
+.side-foot { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--side-line); }
+.ni { width: 18px; height: 18px; flex: none; margin-right: 11px; vertical-align: -4px; opacity: .85; }
+.nav-item > span { display: inline-flex; align-items: center; }
+.theme-label .ni { margin-right: 10px; }
+.nav-item.active .ni { opacity: 1; }
+#nav-review.attention .ni { color: var(--amber); opacity: 1; }
+#nav-review.attention.active .ni { color: #fff; }
+.views.groups-nav .nav-item small { padding-left: 29px; }
+.side-panel .side-hint, .side-panel .sidebar-sub { margin-left: 14px; }
+[data-theme="tricot"] .side-tabs { background: rgba(255, 255, 255, .45); border: 2px dashed #e8c9e0; }
+[data-theme="tricot"] .side-tab.active { background: #fff; color: #5b3f6a; }
+[data-theme="tricot"] .side-foot { border-top: 2px dashed #e8c9e0; }
+
+/* Icônes dans les boutons */
+.btn .ni { width: 18px; height: 18px; margin-right: 8px; vertical-align: -4px; opacity: 1; }
+.btn-ghost .ni { opacity: .9; }
+.ni.filled { fill: currentColor; }
+.ni.sm { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.side-new { align-self: flex-start; margin-left: 6px; padding: 8px 14px; font-size: 14px; }
+.v-row .ico .ni { width: 19px; height: 19px; margin: 2px 0 0; opacity: .75; }
+.v-row .btn-map .ni { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.guide-icon .ni { width: 22px; height: 22px; margin: 0; color: var(--sage-deep); opacity: 1; }
+.guide-toc .chip .ni { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.guide-safe li .ni { margin: 3px 0 0; color: var(--sage-deep); }
+.filter-row #filter-device { max-width: 240px; }
+.guide-hello-icon.guide-icon { width: 52px; height: 52px; border-radius: 16px; }
+.guide-hello-icon .ni { width: 26px; height: 26px; }
+.tile .peek .ni { width: 18px; height: 18px; margin: 0; color: var(--sage-deep); opacity: 1; }
+
+/* QA : panneau Infos qui ne cache plus la flèche, zoom, barres */
+.viewer.info-open .viewer-stage { padding-right: 380px; }
+.viewer.info-open .viewer-nav.next { right: 364px; }
+.zoom-ctl button:disabled { opacity: .3; cursor: default; }
+.zoom-ctl button:disabled:hover { background: transparent; }
+.zoom-ctl #vz-fit { min-width: 104px; }
+.v-row .btn-map + .btn-map { margin-left: 0; }
+.v-actions { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 2; }
+body.no-filters .filters, body.no-filters #filter-row { display: none; }
+.selbar-text { flex: 1 1 200px; }
+.tile .heart .ni { width: 15px; height: 15px; margin: 0; fill: currentColor; opacity: 1; }
+#v-pick.on { background: rgba(255, 255, 255, .24); }
+.v-panel { bottom: 170px; }

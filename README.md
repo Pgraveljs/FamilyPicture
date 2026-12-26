@@ -5,7 +5,12 @@ On dépose les photos dans un dossier « À classer » et l'application les rang
 Elle met aussi les doublons de côté et regroupe les photos sans date pour qu'on les vérifie.
 Les photos restent des fichiers normaux, visibles dans l'Explorateur Windows.
 
-Un **📖 Guide d'utilisation**, simple et illustré, est intégré à l'application (menu de gauche, rubrique « Aide »).
+Un **Guide d'utilisation**, simple et illustré, est intégré à l'application (en bas du menu de gauche).
+
+Le menu de gauche a trois onglets :
+- **Photos** : toutes les photos, les favoris, les années et les mois ;
+- **Albums** : les albums et les **copies à exporter** ;
+- **Rangement** : la carte « À classer », les photos « À vérifier », les doublons et la corbeille. Un point orange s'y allume quand des photos attendent d'être classées ou vérifiées.
 
 ---
 
@@ -60,7 +65,7 @@ Si c'est le cas, ouvrez l'antivirus et ajoutez le dossier **`Photos de famille\A
 
 Il y a deux façons d'ajouter des photos :
 - **Glisser-déposer** des photos ou des dossiers entiers sur la fenêtre de l'application. Elles sont **copiées**, les originaux ne bougent pas. On peut glisser un disque externe entier : seules les photos et vidéos sont prises.
-- **Copier les fichiers** dans le dossier **📥 À classer** avec l'Explorateur, puis cliquer sur **Classer maintenant**.
+- **Copier les fichiers** dans le dossier **📥 À classer** avec l'Explorateur : le classement démarre tout seul quand la copie est finie (le bouton **Classer maintenant** de l'onglet Rangement le lance tout de suite).
 
 On peut tout importer, même plusieurs copies de la même collection (export Amazon Photos, copie du PC, copie du disque externe). Les doublons sont reconnus à leur contenu et mis de côté.
 
@@ -71,34 +76,35 @@ On peut fermer l'application en cours de route : le classement reprend propremen
 
 ## Choisir des photos
 
-1. Cliquez sur **☑ Choisir des photos**, sous le titre.
+1. Cliquez sur **Choisir des photos**, sous le titre.
 2. Cliquez sur les photos voulues : une coche ✓ apparaît.
    - **Maj + clic** choisit toute une série d'un coup.
    - **Tout choisir**, à côté du nom d'un mois, prend tout le mois.
    - Vous pouvez changer d'année, de mois ou d'album : les choix sont gardés.
-   - Dans la grande visionneuse, le bouton **☐ Choisir** (ou la barre d'espace) fonctionne aussi.
-3. Dans la barre du bas, choisissez quoi en faire : **Ajouter à un album** ou **📤 Copier pour exporter**.
+   - Dans la grande visionneuse, le bouton **Cocher** (ou la barre d'espace) fonctionne aussi.
+3. Dans la barre du bas, choisissez quoi en faire : **Donner une date…**, **Ajouter à un album** ou **Copier pour exporter**. **Fermer** quitte le mode choix.
 
 ## Donner une date à plusieurs photos d'un coup
 
-Pratique pour une pile de photos scannées, rangées dans **⚠️ À vérifier** parce qu'elles n'ont pas de date.
+Pratique pour une pile de photos scannées, rangées dans **À vérifier** (onglet Rangement) parce qu'elles n'ont pas de date.
 
-1. Allez dans **⚠️ À vérifier**, puis cliquez sur **☑ Choisir des photos**.
+1. Allez dans **Rangement › À vérifier**, puis cliquez sur **Choisir des photos**.
 2. Cliquez sur les photos du même moment (Maj + clic pour une série).
-3. Cliquez sur **📅 Donner une date…**, puis choisissez le mois et l'année. Le jour est facultatif.
+3. Cliquez sur **Donner une date…**, puis choisissez le mois et l'année. Le jour est facultatif.
 4. Si vous voulez, écrivez un **nouveau nom**, par exemple « Noël chez mamie ». Les fichiers s'appelleront alors
    `1987-12_Noël chez mamie 01.jpg`, `… 02.jpg`, dans l'ordre de l'écran. Sans nouveau nom, ils gardent leur nom, avec la date devant.
 5. Cliquez sur **Ranger à cette date** : les photos vont dans le dossier de ce mois-là.
 
 Le bouton existe aussi dans **Toutes les photos**, pour corriger une mauvaise date.
+Pour une seule photo déjà datée : ouvrez-la, **Infos**, puis **Changer la date**.
 
-## Effacer des photos rapidement
+## Supprimer des photos rapidement
 
-1. Cliquez sur **🗑 Effacer des photos**, sous le titre (dans **Toutes les photos** ou **⚠️ À vérifier**).
-2. Cliquez sur les photos à effacer : elles sont marquées d'une croix ✕ rouge.
+1. Cliquez sur **Supprimer des photos**, sous le titre (dans **Toutes les photos** ou **À vérifier**).
+2. Cliquez sur les photos à supprimer : elles sont marquées d'une croix ✕ rouge.
 3. Cliquez sur **Mettre à la corbeille**, puis confirmez.
 
-Les photos vont dans la **Corbeille** de l'application. On peut les remettre en place tant que la corbeille n'est pas vidée.
+Les photos vont dans la **Corbeille** (onglet Rangement). Pour en récupérer une : l'ouvrir, puis **Remettre dans mes photos** ; **Tout remettre en place** les récupère toutes. Seul **Vider la corbeille** supprime pour de bon.
 
 ## Albums : regrouper par thème, sans copier
 
@@ -106,26 +112,38 @@ Un album regroupe des photos sous un thème (« Vacances Gaspésie 2026 », « N
 **Rien n'est copié ni déplacé** : les photos restent rangées par année et par mois, l'album ne fait que les regrouper.
 
 - **Créer ou compléter un album** : choisissez des photos, puis **Ajouter à un album…**. Cliquez sur un album existant, ou tapez le nom d'un nouvel album.
-- **Consulter** : les albums sont dans le menu de gauche, sous « Albums ».
-- **Retirer des photos d'un album** : dans l'album, **☑ Choisir des photos**, puis **Retirer de l'album**. Elles restent dans vos photos.
+- **Créer** : onglet **Albums**, bouton **Créer un album** (étape 1 : cocher les photos ; étape 2 : **Ajouter à un album**).
+- **Consulter** : les albums sont dans l'onglet **Albums**.
+- **Retirer des photos d'un album** : dans l'album, **Choisir des photos**, puis **Retirer de l'album**. Elles restent dans vos photos.
 - **Renommer** ou **Supprimer l'album** : boutons sous le titre de l'album. Supprimer un album ne supprime aucune photo.
 - Une même photo peut être dans plusieurs albums.
 
-## Regroupements temporaires : copier pour exporter
+## Copies à exporter
 
 Pour donner des photos à l'imprimeur, les mettre sur une clé USB ou faire un livre photo, il faut de vraies copies.
-1. Choisissez des photos (ou ouvrez un album), puis **📤 Copier pour exporter…**.
+1. Choisissez des photos (ou ouvrez un album), puis **Copier pour exporter…**.
 2. Tapez un nom, par exemple « Vacances Gaspésie 2026 », puis choisissez :
-   - **Copier dans « Regroupements temporaires »** : un dossier `📤 Regroupements temporaires\Vacances Gaspésie 2026` est créé à côté de vos photos ;
+   - **Copier dans « Copies à exporter »** : un dossier `📤 Copies à exporter\Vacances Gaspésie 2026` est créé à côté de vos photos ;
    - **Copier sur un autre disque ou une clé USB…** : choisissez le disque, le dossier « Vacances Gaspésie 2026 » y est créé.
 
-Les photos sont **copiées** : les originales restent à leur place. Pour compléter un regroupement plus tard, cliquez sur son nom : les photos déjà dedans ne sont pas recopiées.
+Les photos sont **copiées** : les originales restent à leur place. Pour compléter un dossier de copies plus tard, cliquez sur son nom : les photos déjà dedans ne sont pas recopiées.
 
-Une fois exportés, les regroupements peuvent être effacés : menu **Regroupements temporaires**, bouton **Effacer**.
-Un avertissement le rappelle : les photos sont effacées du regroupement temporaire, mais cela n'efface pas les photos originales.
+Une fois exportées, les copies peuvent être supprimées : onglet **Albums › Copies à exporter**, bouton **Supprimer les copies**.
+Un avertissement le rappelle : les photos sont effacées de vos copies à exporter, mais cela n'efface pas les photos originales.
 Par prudence, seuls les fichiers qui sont des copies de vos photos sont effacés ; un fichier ajouté à la main dans le dossier est gardé.
 
 ---
+
+## Infos d'une photo : où et quand
+
+Dans la grande visionneuse, la date est affichée en bas, avec le lieu quand la photo en a un (« Près de Québec, Canada »).
+Le bouton **Infos** (ou la touche **I**) ouvre le détail : lieu, appareil, réglages, dimensions, taille du fichier, avec **Changer la date** et **Ouvrir le dossier**.
+Les boutons **−** et **+** rapetissent (jusqu'à 25 %) ou agrandissent la photo ; **Taille écran** la remet en entier à l'écran.
+
+- Le lieu vient des coordonnées GPS enregistrées par le téléphone ou l'appareil photo. Sans GPS, aucun lieu n'est affiché.
+- Le nom de la ville est trouvé **sans Internet**, grâce à une liste de villes incluse dans l'application
+  ([GeoNames](https://www.geonames.org), licence CC BY 4.0).
+- **Voir sur une carte** ouvre OpenStreetMap dans le navigateur. C'est le seul moment où un lieu quitte l'ordinateur, et seulement si on clique.
 
 ## Où sont mes photos ?
 
@@ -142,7 +160,7 @@ Photos de famille\
 ├── 🔁 Doublons\             ← copies exactes de photos déjà rangées (à supprimer depuis l'application)
 ├── 🗑️ Corbeille\            ← photos supprimées, récupérables tant que la corbeille n'est pas vidée
 ├── 🗂️ Autres fichiers\      ← fichiers qui ne sont pas des photos
-├── 📤 Regroupements temporaires\  ← copies de photos choisies, pour les exporter
+├── 📤 Copies à exporter\  ← copies de photos choisies, pour les exporter
 ├── Application\             ← le programme
 └── Photos de famille.lnk    ← raccourci
 ```
@@ -178,8 +196,8 @@ Supprimez le dossier **`Application`** et le raccourci du Bureau. Vos photos res
 | L'antivirus bloque `Photos de famille.exe` | Ajouter le dossier `Application` aux exceptions de l'antivirus. |
 | « Impossible d'ouvrir la bibliothèque » au démarrage | Mettre le dossier sur un disque où l'on peut écrire (pas un CD, pas un dossier protégé). |
 | Une vidéo ne se lit pas | Cliquer sur **Ouvrir avec le lecteur de Windows** dans la visionneuse. |
-| Une photo n'a pas la bonne date | L'ouvrir et choisir la date : elle est déplacée dans le bon mois. |
-| Une photo supprimée par erreur | Menu **Corbeille**, ouvrir la photo, **Remettre dans mes photos**. |
+| Une photo n'a pas la bonne date | L'ouvrir, **Infos**, puis **Changer la date** : elle est déplacée dans le bon mois. |
+| Une photo supprimée par erreur | Onglet **Rangement › Corbeille**, ouvrir la photo, **Remettre dans mes photos**. |
 
 ---
 
@@ -211,7 +229,7 @@ Le fichier prêt à donner est **`dist/Photos de famille.zip`**. Il n'est pas da
 |---|---|
 | `src/main.js` | Processus principal Electron : fenêtre, emplacement de la bibliothèque, communication avec l'interface |
 | `src/engine/` | Moteur : classement, dates, doublons, synchronisation avec le disque, corbeille, import, index SQLite |
-| `src/ui/` | Interface (HTML/CSS/JS) : styles « sobre » et « tricot » |
+| `src/ui/` | Interface (HTML/CSS/JS) : styles « sobre » et « tricot » ; guide intégré (`guide.js`) ; icônes [Lucide](https://lucide.dev) (licence ISC), copiées par `npm run icons` |
 | `src/media-server.js` | Vignettes et aperçus (protocole `fp://`) |
 | `scripts/` | Fabrication du .zip, de l'icône, classement en ligne de commande, simulation |
 | `test/` | Tests automatiques |
