@@ -12,7 +12,8 @@
     "test": "node --test \"test/**/*.test.js\"",
     "make-icon": "electron scripts/make-icon.js",
     "dist": "node scripts/package.js",
-    "simulation": "node scripts/simulation.js"
+    "simulation": "node scripts/simulation.js",
+    "places": "node scripts/build-places.js"
   },
   "dependencies": {
     "exiftool-vendored": "^29.0.0"

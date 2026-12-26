@@ -1094,6 +1094,7 @@ function showCurrent() {
         : `${dayFmt.format(d)} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
   $('#v-meta').textContent = [it.device, it.name, `${state.viewerIndex + 1} / ${state.list.length}`]
     .filter(Boolean).join('  ·  ');
+  loadDetails(it);
   const picked = state.selected.has(it.id);
   $('#v-pick').hidden = !canPick() || !!it.trashed;
   $('#v-pick').textContent = picked ? '☑ Choisie' : '☐ Choisir';
@@ -1110,6 +1111,80 @@ function showCurrent() {
   $('#v-prev').disabled = state.viewerIndex <= 0;
   $('#v-next').disabled = state.viewerIndex >= state.list.length - 1;
 }
+
+// ---------- Infos de la photo : lieu, appareil, réglages ----------
+let infoOpen = false;
+let detailsFor = null;
+const detailsCache = new Map();
+
+function placeText(p) {
+  if (!p) return '';
+  const where = [p.city, p.region, p.country].filter(Boolean).join(', ');
+  return p.km > 5 ? `Près de ${where}` : where;
+}
+
+function durationText(s) {
+  if (!s) return '';
+  const m = Math.floor(s / 60);
+  const sec = Math.round(s % 60);
+  return m ? `${m} min ${String(sec).padStart(2, '0')} s` : `${sec} s`;
+}
+
+async function loadDetails(it) {
+  detailsFor = it.id;
+  $('#v-place').hidden = true;
+  if (infoOpen) renderInfoPanel(it, null);
+  let d = detailsCache.get(it.id);
+  if (!d) {
+    const res = await window.api.details(it.id);
+    if (res?.error) return;
+    d = res;
+    detailsCache.set(it.id, d);
+    if (detailsCache.size > 300) detailsCache.delete(detailsCache.keys().next().value);
+  }
+  if (detailsFor !== it.id) return; // on est déjà passé à une autre photo
+  if (d.place) {
+    $('#v-place').textContent = `📍 ${placeText(d.place)}`;
+    $('#v-place').hidden = false;
+  }
+  if (infoOpen) renderInfoPanel(it, d);
+}
+
+function renderInfoPanel(it, d) {
+  const body = $('#v-panel-body');
+  const row = (ico, lab, val, extra) => el('div', { class: 'v-row' },
+    el('span', { class: 'ico', 'aria-hidden': 'true' }, ico), el('span', { class: 'lab' }, lab), el('span', { class: 'val' }, ...[].concat(val)), ...(extra ? [extra] : []));
+  if (!d) { body.replaceChildren(el('p', { class: 'v-empty' }, 'Lecture des informations…')); return; }
+  const rows = [];
+  rows.push(row('📅', 'Date', $('#v-date').textContent.replace(/^./, (c) => c.toUpperCase())));
+  if (d.place) {
+    rows.push(row('📍', 'Lieu', [placeText(d.place), el('br'), el('small', {}, `${d.place.lat.toFixed(5)}, ${d.place.lon.toFixed(5)}`)],
+      el('button', { class: 'btn-map', title: 'Ouvre une carte dans votre navigateur Internet', onclick: () => window.api.openMap(d.place.lat, d.place.lon) }, '🗺 Voir sur une carte')));
+  } else {
+    rows.push(row('📍', 'Lieu', el('small', {}, 'Pas de lieu enregistré dans cette photo (l’appareil n’avait pas le GPS, ou il était éteint).')));
+  }
+  if (d.camera) rows.push(row('📷', 'Appareil', d.lens ? [d.camera, el('br'), el('small', {}, d.lens)] : d.camera));
+  const settings = [d.fnumber && `f/${d.fnumber}`, d.exposure && `${d.exposure} s`, d.iso && `ISO ${d.iso}`, d.focal].filter(Boolean);
+  if (settings.length) rows.push(row('⚙️', 'Réglages', settings.join('  ·  ')));
+  if (d.width && d.height) {
+    const mp = (d.width * d.height) / 1e6;
+    rows.push(row('🖼️', 'Dimensions', `${nf.format(d.width)} × ${nf.format(d.height)} pixels${mp >= 1 ? ` (${mp.toFixed(0)} mégapixels)` : ''}`));
+  }
+  if (d.duration) rows.push(row('⏱️', 'Durée', durationText(d.duration)));
+  if (d.bytes) rows.push(row('💾', 'Taille du fichier', formatSize(d.bytes)));
+  rows.push(row('📁', 'Fichier', [d.name, el('br'), el('small', {}, d.folder)]));
+  body.replaceChildren(...rows);
+}
+
+function toggleInfo(on = !infoOpen) {
+  infoOpen = on;
+  $('#v-panel').hidden = !on;
+  $('#v-info').classList.toggle('on', on);
+  const it = state.list[state.viewerIndex];
+  if (on && it) renderInfoPanel(it, detailsCache.get(it.id) || null);
+}
+$('#v-info').onclick = () => toggleInfo();
+$('#v-panel-close').onclick = () => toggleInfo(false);
 
 // ---------- Zoom dans la visionneuse ----------
 // vz.s = agrandissement (1 = photo entière à l'écran, 0.5 = moitié), vz.x / vz.y = déplacement en pixels.
@@ -1383,6 +1458,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') move(-1);
   else if (e.key === 'ArrowRight') move(1);
   else if (e.key.toLowerCase() === 'f' && it && !it.trashed) toggleFavorite();
+  else if (e.key.toLowerCase() === 'i') toggleInfo();
   else if (e.key === ' ' && canPick()) { e.preventDefault(); togglePickCurrent(); }
   else if (e.key === 'Delete' && it && !it.trashed) trashCurrent();
 });

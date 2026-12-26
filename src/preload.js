@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('api', {
   showInFolder: (id) => ipcRenderer.invoke('item:show', id),
   openExternal: (id) => ipcRenderer.invoke('item:openExternal', id),
   trash: (id) => ipcRenderer.invoke('item:trash', id),
+  details: (id) => ipcRenderer.invoke('item:details', id),
+  openMap: (lat, lon) => ipcRenderer.invoke('map:open', lat, lon),
   trashMany: (ids) => ipcRenderer.invoke('items:trash', ids),
   setDateMany: (ids, date, name) => ipcRenderer.invoke('items:setDate', ids, date, name),
   restore: (id) => ipcRenderer.invoke('item:restore', id),

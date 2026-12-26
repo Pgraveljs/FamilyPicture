@@ -9,6 +9,40 @@ const { importPaths } = require('./engine/import');
 const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates, folderStats } = require('./engine/trash');
 const { groupName, listGroups, checkDestination, copyToFolder, groupDir, deleteGroup } = require('./engine/regroupements');
 const { createHandler, startPrewarm } = require('./media-server');
+const { nearestPlace } = require('./engine/places');
+
+// Infos d'une photo (visionneuse) : lieu, appareil, réglages… lues dans le fichier à la demande.
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+async function itemDetails(id) {
+  const rec = lib.items[id];
+  if (!rec) throw new Error('Photo introuvable');
+  const file = lib.abs(rec.path);
+  const [t, st] = await Promise.all([exiftool.read(file).catch(() => ({})), fsp.stat(file).catch(() => null)]);
+  const lat = num(t.GPSLatitude);
+  const lon = num(t.GPSLongitude);
+  const place = lat != null && lon != null ? nearestPlace(lat, lon) : null;
+  const make = String(t.Make || '').trim();
+  let model = String(t.Model || '').trim();
+  // « NIKON » + « COOLPIX AW120 » → « NIKON COOLPIX AW120 » ; « Canon EOS R6 » est déjà complet.
+  const brand = make.split(' ')[0];
+  if (brand && model && !model.toLowerCase().startsWith(brand.toLowerCase())) model = `${brand} ${model}`;
+  const w = num(t.ImageWidth) || num(t.ExifImageWidth);
+  const h = num(t.ImageHeight) || num(t.ExifImageHeight);
+  return {
+    place: place ? { ...place, lat, lon } : null,
+    camera: model || make || null,
+    lens: t.LensModel && !/^[\d.]+ ?mm$/.test(String(t.LensModel)) ? String(t.LensModel) : null,
+    fnumber: num(t.FNumber),
+    exposure: t.ExposureTime != null ? String(t.ExposureTime) : null,
+    iso: num(t.ISO),
+    focal: t.FocalLength != null ? String(t.FocalLength) : null,
+    width: w, height: h,
+    duration: num(t.Duration),
+    bytes: st ? st.size : null,
+    name: path.basename(file),
+    folder: path.dirname(rec.path),
+  };
+}
 
 // Une seule fenêtre de l'app à la fois : deux copies écriraient l'index en même temps.
 if (!app.requestSingleInstanceLock()) {
@@ -184,6 +218,14 @@ function registerIpc() {
     return { ...res, items: lib.list().filter((i) => changed.has(i.id)) };
   }));
   safeHandle('items:trash', (_e, ids) => exclusive(() => trashMany(lib, ids, throttle((p) => send('batch:progress', p)))));
+  safeHandle('item:details', (_e, id) => itemDetails(id));
+  // Carte : seulement quand la personne clique ; s'ouvre dans son navigateur.
+  safeHandle('map:open', (_e, lat, lon) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const la = lat.toFixed(5);
+    const lo = lon.toFixed(5);
+    return shell.openExternal(`https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=15/${la}/${lo}`);
+  });
   safeHandle('item:show', (_e, id) => {
     if (lib.items[id]) shell.showItemInFolder(lib.abs(lib.items[id].path));
   });

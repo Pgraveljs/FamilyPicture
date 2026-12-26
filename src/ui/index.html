@@ -139,10 +139,15 @@
     <button class="viewer-close" id="v-close" title="Fermer (Échap)">✕</button>
     <button class="viewer-nav prev" id="v-prev" title="Précédente (←)">‹</button>
     <div class="viewer-stage" id="v-stage"></div>
+    <aside class="v-panel" id="v-panel" hidden aria-label="Informations sur la photo">
+      <div class="v-panel-head"><h3>Informations</h3><button id="v-panel-close" title="Fermer">✕</button></div>
+      <div id="v-panel-body"></div>
+    </aside>
     <button class="viewer-nav next" id="v-next" title="Suivante (→)">›</button>
     <footer class="viewer-bar">
       <div class="viewer-info">
         <strong id="v-date"></strong>
+        <span id="v-place" class="v-place" hidden></span>
         <span id="v-meta" class="muted"></span>
       </div>
       <div class="viewer-actions">
@@ -164,6 +169,7 @@
         </form>
         <button class="btn btn-primary" id="v-restore" hidden>↩ Remettre dans mes photos</button>
         <button class="btn btn-ghost" id="v-pick" hidden title="Choisir pour l’album (Espace)">☐ Choisir</button>
+        <button class="btn btn-ghost" id="v-info" title="Lieu, appareil, réglages… (touche I)">ℹ Infos</button>
         <button class="btn btn-ghost" id="v-fav">♡ Favori</button>
         <button class="btn btn-ghost" id="v-show">Afficher dans le dossier</button>
         <button class="btn btn-ghost" id="v-trash" title="Supprimer (touche Suppr)">🗑 Supprimer</button>

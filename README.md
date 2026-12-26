@@ -127,6 +127,16 @@ Par prudence, seuls les fichiers qui sont des copies de vos photos sont effacés
 
 ---
 
+## Infos d'une photo : où et quand
+
+Dans la grande visionneuse, la date est affichée en bas, avec le lieu quand la photo en a un (📍 Près de Québec, Canada).
+Le bouton **ℹ Infos** (ou la touche **I**) ouvre le détail : lieu, appareil, réglages, dimensions, taille du fichier.
+
+- Le lieu vient des coordonnées GPS enregistrées par le téléphone ou l'appareil photo. Sans GPS, aucun lieu n'est affiché.
+- Le nom de la ville est trouvé **sans Internet**, grâce à une liste de villes incluse dans l'application
+  ([GeoNames](https://www.geonames.org), licence CC BY 4.0).
+- **🗺 Voir sur une carte** ouvre OpenStreetMap dans le navigateur. C'est le seul moment où un lieu quitte l'ordinateur, et seulement si on clique.
+
 ## Où sont mes photos ?
 
 ```

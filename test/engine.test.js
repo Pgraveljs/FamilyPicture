@@ -11,6 +11,7 @@ const { syncLibrary } = require('../src/engine/sync');
 const { importPaths } = require('../src/engine/import');
 const { trashItem, trashMany, restoreItem, emptyTrash, deleteDuplicates } = require('../src/engine/trash');
 const { fromFileName } = require('../src/engine/dates');
+const { nearestPlace } = require('../src/engine/places');
 const { groupName, listGroups, checkDestination, copyToFolder, deleteGroup } = require('../src/engine/regroupements');
 
 // Petite image JPEG valide (1×1) ; chaque date EXIF écrite la rend unique.
@@ -533,4 +534,14 @@ test('mode effacer : un lot mis à la corbeille d’un coup, puis remis en place
   assert.equal(filesIn(path.join(lib.root, '2020')).length, 0);
   await restoreItem(lib, ids[0]);
   assert.ok(!lib.items[ids[0]].trashed);
+});
+
+test('lieu de la photo : ville la plus proche, sans Internet', () => {
+  assert.deepEqual(nearestPlace(46.9900, 6.9300), { city: 'Neuchâtel', region: '', country: 'Suisse', km: 0 });
+  assert.equal(nearestPlace(48.8584, 2.2945).city, 'Paris'); // tour Eiffel : Paris, pas le nom du quartier
+  assert.equal(nearestPlace(46.2, 6.15).city, 'Genève'); // nom français
+  assert.equal(nearestPlace(45.57, -73.69).city, 'Laval'); // une vraie ville à côté de Montréal reste elle-même
+  assert.equal(nearestPlace(45.5, -73.57).region, 'Québec');
+  assert.equal(nearestPlace(0, 0), null); // GPS pas accroché
+  assert.equal(nearestPlace(NaN, 3), null);
 });
