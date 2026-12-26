@@ -12,7 +12,7 @@ const state = {
   view: 'all',      // all | review | trash | duplicates | album | groups | guide
   album: null,      // nom de l'album affiché
   albums: [],       // [{ name, ids: Set }] : regroupements sans copie
-  groups: [],       // regroupements temporaires (copies pour exporter)
+  groups: [],       // copies à exporter (dossiers de copies)
   favOnly: false,   // ♥ Favoris seulement (combinable avec année/mois)
   year: null,
   month: null,      // 1..12
@@ -292,7 +292,7 @@ function renderHeader() {
     title = state.favOnly ? `${state.album} · favoris` : state.album;
     subtitle = state.list.length ? `${countLabel(state.list)} · album : les photos restent à leur place` : 'Album vide';
   }
-  if (state.view === 'groups') { title = 'Regroupements temporaires'; subtitle = ''; }
+  if (state.view === 'groups') { title = 'Copies à exporter'; subtitle = ''; }
   if (state.view === 'guide') { title = 'Guide d’utilisation'; subtitle = 'Comment fonctionne l’application, simplement.'; }
   document.body.classList.toggle('guide-open', state.view === 'guide');
   $('#empty').classList.toggle('guide-mode', state.view === 'guide');
@@ -421,7 +421,7 @@ function renderSelbar() {
   $('#sel-clear').hidden = !n;
 }
 
-// ---------- Fenêtre « nom » (album, regroupement) ----------
+// ---------- Fenêtre « nom » (album, copies à exporter) ----------
 // Renvoie une promesse : { action: 'ok' | 'alt', name } ou null si annulé.
 function askName({ title, lead, label, placeholder = '', value = '', ok, alt = null, chips = [], chipsLabel = '', note = '', error = '' }) {
   return new Promise((resolve) => {
@@ -584,7 +584,7 @@ function renderAlbumsNav() {
   }
 }
 
-// ---------- Regroupements temporaires : copier pour exporter ----------
+// ---------- Copies à exporter ----------
 let groupCopying = false;
 let groupDeleting = false;
 
@@ -604,14 +604,14 @@ async function copyToGroupFlow(ids, suggested = '') {
   let value = suggested;
   for (;;) {
     const answer = await askName({
-      title: `Copier ${countLabel(state.items.filter((i) => ids.includes(i.id)))} dans un regroupement temporaire`,
+      title: `Copier ${countLabel(state.items.filter((i) => ids.includes(i.id)))} pour les exporter`,
       lead: 'Les photos sont copiées dans un dossier, prêtes à être exportées (imprimeur, clé USB, livre photo…). Les originales restent à leur place.',
       chips: names,
-      chipsLabel: 'Compléter un regroupement :',
-      label: names.length ? 'Ou nouveau regroupement :' : 'Nom du regroupement',
+      chipsLabel: 'Compléter un dossier de copies :',
+      label: names.length ? 'Ou nouveau dossier :' : 'Nom du dossier de copies',
       placeholder: 'Par exemple : Vacances Gaspésie 2026',
       value,
-      ok: 'Copier dans « Regroupements temporaires »',
+      ok: 'Copier dans « Copies à exporter »',
       alt: 'Copier sur un autre disque ou une clé USB…',
       error,
     });
@@ -666,7 +666,7 @@ function showGroupResult(r) {
 function groupsPanel() {
   const intro = el('p', {}, 'Des copies de photos, rangées dans des dossiers pour les exporter (imprimeur, clé USB, livre photo…). Une fois exportées, vous pouvez les effacer : les photos originales restent dans vos photos.');
   if (!state.groups.length) {
-    return el('div', {}, el('h3', {}, 'Aucun regroupement temporaire'), intro,
+    return el('div', {}, el('h3', {}, 'Aucune copie à exporter'), intro,
       el('p', {}, 'Pour en faire un : « Choisir des photos », puis « Copier pour exporter ».'));
   }
   const list = el('ul', { class: 'group-list' });
@@ -678,7 +678,7 @@ function groupsPanel() {
       el('button', { class: 'btn btn-soft', onclick: () => openGroupFolder(g.name) }, 'Ouvrir le dossier'),
       el('button', { class: 'btn btn-soft btn-soft-danger', onclick: () => deleteGroupFlow(g) }, 'Supprimer les copies')));
   }
-  return el('div', { class: 'panel groups-panel' }, el('h3', {}, plural(state.groups.length, 'regroupement', 'regroupements')), intro, list);
+  return el('div', { class: 'panel groups-panel' }, el('h3', {}, plural(state.groups.length, 'dossier de copies', 'dossiers de copies')), intro, list);
 }
 
 async function openGroupFolder(name) {
@@ -687,18 +687,18 @@ async function openGroupFolder(name) {
 }
 
 async function deleteGroupFlow(g) {
-  const ok = await confirmDialog(`Effacer « ${g.name} » ?`,
-    'Attention : les photos seront effacées de votre regroupement temporaire, mais cela n’effacera pas les photos originales.',
-    'Effacer le regroupement', true);
+  const ok = await confirmDialog(`Supprimer les copies « ${g.name} » ?`,
+    'Attention : les photos seront effacées de vos copies à exporter, mais cela n’effacera pas les photos originales.',
+    'Supprimer les copies', true);
   if (!ok) return;
   groupDeleting = true;
   let res;
   try { res = await window.api.deleteGroup(g.name); } catch (e) { res = { error: e.message || String(e) }; } finally { groupDeleting = false; }
   closeModal();
   if (res?.busy) { showMessage('Un instant…', BUSY_TEXT); return; }
-  if (res?.error) { showMessage('Impossible d’effacer ce regroupement', res.error); return; }
+  if (res?.error) { showMessage('Impossible de supprimer ces copies', res.error); return; }
   if (res.kept) {
-    showMessage('Regroupement effacé en partie',
+    showMessage('Copies supprimées en partie',
       `${plural(res.deleted, 'copie effacée', 'copies effacées')}. ${plural(res.kept, 'fichier a été gardé', 'fichiers ont été gardés')} : ce ne sont pas des copies de vos photos (ajoutés à la main, ou photo d’origine supprimée). Le dossier est gardé pour que vous puissiez vérifier.`);
   }
   refreshGroups();

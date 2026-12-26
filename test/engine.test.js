@@ -447,7 +447,7 @@ test('album : photo supprimée pour de bon (corbeille vidée) → retirée de l�
   assert.deepEqual(lib.albumList()[0].ids.sort(), ids.slice(1).sort());
 });
 
-// ---------- Regroupements temporaires (copies pour exporter) ----------
+// ---------- Copies à exporter ----------
 test('regroupement temporaire : copies, originaux en place, complété sans double', async () => {
   const ids = await threePhotos();
   const dir = path.join(lib.paths.exports, groupName('Vacances : Gaspésie / 2026'));
@@ -565,4 +565,15 @@ test('date pour un lot : la vidéo d’une Live Photo suit sa photo, numérotati
   const back = await restoreMany(lib, [ids[2]]);
   assert.deepEqual(back.ids, [ids[2]]);
   assert.ok(!lib.items[ids[2]].trashed);
+});
+
+test('ancien dossier « Regroupements temporaires » : renommé en « Copies à exporter », copies gardées', async () => {
+  const old = path.join(lib.root, '📤 Regroupements temporaires', 'Noël');
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'a.jpg'), JPEG);
+  lib.close();
+  lib = await new Library(lib.root).open();
+  assert.ok(fs.existsSync(path.join(lib.root, '📤 Copies à exporter', 'Noël', 'a.jpg')));
+  assert.ok(!fs.existsSync(path.join(lib.root, '📤 Regroupements temporaires')));
+  assert.deepEqual((await listGroups(lib)).map((g) => g.name), ["Noël"]);
 });

@@ -8,7 +8,7 @@ const GUIDE = [
     intro: 'Tout se trouve dans trois onglets, en haut à gauche :',
     steps: [
       'Photos : toutes vos photos, vos favoris, et la liste des années et des mois.',
-      'Albums : vos albums (des regroupements par thème) et les copies préparées pour exporter.',
+      'Albums : vos albums (des regroupements par thème) et vos « Copies à exporter ».',
       'Rangement : les nouvelles photos à classer, les photos sans date à vérifier, les doublons et la corbeille.',
     ],
     tip: 'Un petit point orange sur « Rangement » veut dire que des photos attendent d’être classées ou vérifiées. Le guide et le style tricot sont toujours en bas du menu.',
@@ -62,7 +62,7 @@ const GUIDE = [
     steps: [
       'Choisissez les photos (ou ouvrez un album), puis cliquez sur « Copier pour exporter… ».',
       'Donnez un nom à vos copies, ou choisissez directement une clé USB ou un autre disque.',
-      'Les copies se retrouvent dans « Regroupements temporaires » (onglet « Albums »). Quand vous n’en avez plus besoin, cliquez sur « Supprimer les copies ».',
+      'Les copies se retrouvent dans « Copies à exporter » (onglet « Albums »). Quand vous n’en avez plus besoin, cliquez sur « Supprimer les copies ».',
     ],
     tip: 'Supprimer les copies ne touche jamais à vos photos d’origine.',
   },

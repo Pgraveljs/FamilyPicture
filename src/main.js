@@ -245,8 +245,8 @@ function registerIpc() {
   safeHandle('albums:rename', (_e, name, newName) => ({ name: lib.renameAlbum(name, newName), ...albums() }));
   safeHandle('albums:delete', (_e, name) => { lib.deleteAlbum(name); return albums(); });
 
-  // ---------- Regroupements temporaires : copies pour exporter ----------
-  // Dans « Regroupements temporaires\<nom> », ou dans un dossier choisi (autre disque, clé USB…).
+  // ---------- Copies à exporter ----------
+  // Dans « Copies à exporter\<nom> », ou dans un dossier choisi (autre disque, clé USB…).
   safeHandle('groups:list', () => listGroups(lib));
   safeHandle('groups:copy', async (_e, ids, { name, choose } = {}) => {
     let dir;
@@ -266,7 +266,7 @@ function registerIpc() {
       if (problem) throw new Error(problem);
     } else {
       const clean = groupName(name);
-      if (!clean) throw new Error('Donnez un nom au regroupement.');
+      if (!clean) throw new Error('Donnez un nom à ce dossier de copies.');
       dir = path.join(lib.paths.exports, clean);
     }
     return exclusive(async () => {

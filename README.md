@@ -9,7 +9,7 @@ Un **Guide d'utilisation**, simple et illustré, est intégré à l'application 
 
 Le menu de gauche a trois onglets :
 - **Photos** : toutes les photos, les favoris, les années et les mois ;
-- **Albums** : les albums et les regroupements temporaires (copies pour exporter) ;
+- **Albums** : les albums et les **copies à exporter** ;
 - **Rangement** : la carte « À classer », les photos « À vérifier », les doublons et la corbeille. Un point orange s'y allume quand des photos attendent d'être classées ou vérifiées.
 
 ---
@@ -118,18 +118,18 @@ Un album regroupe des photos sous un thème (« Vacances Gaspésie 2026 », « N
 - **Renommer** ou **Supprimer l'album** : boutons sous le titre de l'album. Supprimer un album ne supprime aucune photo.
 - Une même photo peut être dans plusieurs albums.
 
-## Regroupements temporaires : copier pour exporter
+## Copies à exporter
 
 Pour donner des photos à l'imprimeur, les mettre sur une clé USB ou faire un livre photo, il faut de vraies copies.
 1. Choisissez des photos (ou ouvrez un album), puis **Copier pour exporter…**.
 2. Tapez un nom, par exemple « Vacances Gaspésie 2026 », puis choisissez :
-   - **Copier dans « Regroupements temporaires »** : un dossier `📤 Regroupements temporaires\Vacances Gaspésie 2026` est créé à côté de vos photos ;
+   - **Copier dans « Copies à exporter »** : un dossier `📤 Copies à exporter\Vacances Gaspésie 2026` est créé à côté de vos photos ;
    - **Copier sur un autre disque ou une clé USB…** : choisissez le disque, le dossier « Vacances Gaspésie 2026 » y est créé.
 
-Les photos sont **copiées** : les originales restent à leur place. Pour compléter un regroupement plus tard, cliquez sur son nom : les photos déjà dedans ne sont pas recopiées.
+Les photos sont **copiées** : les originales restent à leur place. Pour compléter un dossier de copies plus tard, cliquez sur son nom : les photos déjà dedans ne sont pas recopiées.
 
-Une fois exportés, les regroupements peuvent être effacés : onglet **Albums › Regroupements temporaires**, bouton **Supprimer les copies**.
-Un avertissement le rappelle : les photos sont effacées du regroupement temporaire, mais cela n'efface pas les photos originales.
+Une fois exportées, les copies peuvent être supprimées : onglet **Albums › Copies à exporter**, bouton **Supprimer les copies**.
+Un avertissement le rappelle : les photos sont effacées de vos copies à exporter, mais cela n'efface pas les photos originales.
 Par prudence, seuls les fichiers qui sont des copies de vos photos sont effacés ; un fichier ajouté à la main dans le dossier est gardé.
 
 ---
@@ -160,7 +160,7 @@ Photos de famille\
 ├── 🔁 Doublons\             ← copies exactes de photos déjà rangées (à supprimer depuis l'application)
 ├── 🗑️ Corbeille\            ← photos supprimées, récupérables tant que la corbeille n'est pas vidée
 ├── 🗂️ Autres fichiers\      ← fichiers qui ne sont pas des photos
-├── 📤 Regroupements temporaires\  ← copies de photos choisies, pour les exporter
+├── 📤 Copies à exporter\  ← copies de photos choisies, pour les exporter
 ├── Application\             ← le programme
 └── Photos de famille.lnk    ← raccourci
 ```
